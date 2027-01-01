@@ -5,6 +5,8 @@ type Burst = { id: number; x: number; y: number; sparks: { dx: number; dy: numbe
 /**
  * Pointer-reactive background layer (approved interactive animation):
  * - a warm aurora glow gently follows the mouse (rAF + lerp, transform only)
+ * - a smoke-like trail of soft glowing puffs is left BEHIND the cursor,
+ *   each puff expanding, drifting and fading out gradually like smoke
  * - hovering the section intensifies/shifts the glow colours
  * - click/tap creates a ripple ring + golden sparkle burst at the point
  * The layer itself is pointer-events:none, so content stays clickable and
@@ -39,14 +41,74 @@ export default function PointerFx({ variant = 'dark' }: { variant?: 'dark' | 'li
     };
     const start = () => { if (!raf && running) raf = requestAnimationFrame(tick); };
 
+    // --- Smoke trail: soft puffs spawned along the cursor path, fading
+    // gradually behind it like smoke. Imperative DOM + WAAPI (transform/
+    // opacity only), capped and throttled so it never janks.
+    const MAX_PUFFS = variant === 'dark' ? 52 : 36;
+    let activePuffs = 0;
+    let lastSpawnX = -9999;
+    let lastSpawnY = -9999;
+    let lastSpawnAt = 0;
+    let puffFlip = false;
+
+    const spawnPuff = (px: number, py: number) => {
+      if (activePuffs >= MAX_PUFFS || document.hidden || !visible) return;
+      activePuffs += 1;
+      puffFlip = !puffFlip;
+      const el = document.createElement('span');
+      el.className = `fx-puff ${puffFlip ? 'fx-puff-a' : 'fx-puff-b'}`;
+      const size = (variant === 'dark' ? 96 : 72) + Math.random() * 56;
+      el.style.width = `${size}px`;
+      el.style.height = `${size}px`;
+      layer.appendChild(el);
+      const driftX = (Math.random() - 0.5) * 34;
+      const driftY = -14 - Math.random() * 30; // smoke rises gently
+      const peak = variant === 'dark' ? 0.5 : variant === 'light' ? 0.3 : 0.24;
+      const anim = el.animate(
+        [
+          { transform: `translate(${px}px, ${py}px) translate(-50%, -50%) scale(0.45)`, opacity: 0 },
+          { opacity: peak, offset: 0.18 },
+          {
+            transform: `translate(${px + driftX}px, ${py + driftY}px) translate(-50%, -50%) scale(1.45)`,
+            opacity: 0,
+          },
+        ],
+        { duration: 950 + Math.random() * 500, easing: 'cubic-bezier(.22,.61,.36,1)' },
+      );
+      anim.onfinish = () => { el.remove(); activePuffs -= 1; };
+      anim.oncancel = () => { el.remove(); activePuffs -= 1; };
+    };
+
+    const trailTo = (nx: number, ny: number) => {
+      const now = performance.now();
+      const dx = nx - lastSpawnX;
+      const dy = ny - lastSpawnY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 13 && now - lastSpawnAt < 34) return;
+      // Fast movement: fill the path so the smoke ribbon stays continuous.
+      const steps = Math.min(4, Math.max(1, Math.floor(dist / 20)));
+      for (let i = 1; i <= steps; i += 1) {
+        spawnPuff(lastSpawnX + (dx * i) / steps, lastSpawnY + (dy * i) / steps);
+      }
+      lastSpawnX = nx;
+      lastSpawnY = ny;
+      lastSpawnAt = now;
+    };
+
     const onMove = (e: PointerEvent) => {
       const r = host.getBoundingClientRect();
       tx = e.clientX - r.left;
       ty = e.clientY - r.top;
       layer.classList.add('fx-on');
+      if (lastSpawnX === -9999) { lastSpawnX = tx; lastSpawnY = ty; }
+      trailTo(tx, ty);
       start();
     };
-    const onLeave = () => layer.classList.remove('fx-on');
+    const onLeave = () => {
+      layer.classList.remove('fx-on');
+      lastSpawnX = -9999;
+      lastSpawnY = -9999;
+    };
     const onDown = (e: PointerEvent) => {
       // Ripple only for background clicks — never steal button/link clicks.
       const t = e.target as HTMLElement;
@@ -55,6 +117,9 @@ export default function PointerFx({ variant = 'dark' }: { variant?: 'dark' | 'li
       const bx = e.clientX - r.left;
       const by = e.clientY - r.top;
       tx = bx; ty = by; start();
+      spawnPuff(bx, by);
+      spawnPuff(bx + 10, by - 8);
+      lastSpawnX = bx; lastSpawnY = by;
       const id = Date.now() + Math.random();
       const sparks = Array.from({ length: 12 }, (_, i) => {
         const a = (i / 12) * Math.PI * 2 + Math.random() * 0.5;

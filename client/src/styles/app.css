@@ -1320,6 +1320,13 @@ body { text-rendering: optimizeLegibility; }
 .fx-app .fx-glow { width:440px; height:440px; opacity:.2;
   background:radial-gradient(circle, rgba(255,170,0,.5) 0%, rgba(240,100,0,.22) 45%, transparent 70%); }
 .fx-app.fx-on .fx-glow { opacity:.5; }
+/* Smoke trail puffs left behind the cursor, fading gradually like smoke */
+.fx-puff { position:absolute; left:0; top:0; border-radius:50%; pointer-events:none;
+  opacity:0; will-change:transform, opacity; }
+.fx-puff-a { background:radial-gradient(circle, rgba(255,190,60,.85) 0%, rgba(255,140,0,.42) 42%, rgba(240,100,0,.14) 64%, transparent 74%); }
+.fx-puff-b { background:radial-gradient(circle, rgba(255,150,40,.8) 0%, rgba(220,47,2,.38) 46%, rgba(220,47,2,.12) 66%, transparent 76%); }
+.fx-light .fx-puff-a, .fx-app .fx-puff-a { background:radial-gradient(circle, rgba(255,170,0,.55) 0%, rgba(240,100,0,.26) 48%, transparent 72%); }
+.fx-light .fx-puff-b, .fx-app .fx-puff-b { background:radial-gradient(circle, rgba(255,140,0,.5) 0%, rgba(220,47,2,.22) 50%, transparent 74%); }
 .fx-burst { position:absolute; width:0; height:0; pointer-events:none; }
 .fx-ring { position:absolute; left:0; top:0; width:18px; height:18px; border-radius:50%;
   border:3px solid rgba(255,170,0,.95); box-shadow:0 0 24px rgba(240,100,0,.65), inset 0 0 18px rgba(255,170,0,.5);
@@ -1337,7 +1344,7 @@ body { text-rendering: optimizeLegibility; }
 .lp-hero-inner, .lp-dark > .lp-section { position:relative; z-index:2; }
 .shell-main > .topbar, .shell-main > .page { position:relative; z-index:1; }
 @media (prefers-reduced-motion: reduce) {
-  .fx-glow, .fx-ring, .fx-spark { animation:none !important; transition:none !important; }
+  .fx-glow, .fx-ring, .fx-spark, .fx-puff { animation:none !important; transition:none !important; }
   .fx-layer { display:none; }
 }
 .lp-hero, .lp-dark, .lp-cta { position:relative; overflow:hidden; }
