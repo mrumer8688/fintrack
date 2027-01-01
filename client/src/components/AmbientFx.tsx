@@ -1,20 +1,30 @@
+import { useEffect, useRef } from 'react';
+
 /**
- * Ambient background animation (Umer: no mouse animation — a background
- * animation that plays on its own). Pure CSS: slowly flowing tangerine/
- * amber aurora orbs, drifting wave bands and pulsing contour rings
- * (no small bubbles/particles — removed per Umer). No pointer interaction at all; the layer is
- * pointer-events:none so content stays clickable and text stays crisp.
- * prefers-reduced-motion hides the layer (see app.css).
+ * Ambient background animation — light version for smooth scrolling.
+ * Only two aurora orbs (transform/opacity), paused when offscreen or
+ * the tab is hidden. No mouse interaction, no bubbles/particles.
  */
 export default function AmbientFx({ variant = 'dark' }: { variant?: 'dark' | 'light' | 'app' }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => el.classList.toggle('ambient-paused', !entry.isIntersecting),
+      { rootMargin: '80px' },
+    );
+    io.observe(el);
+    const onVis = () => el.classList.toggle('ambient-paused', document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
+
   return (
-    <div className={`ambient ambient-${variant}`} aria-hidden="true">
+    <div ref={ref} className={`ambient ambient-${variant}`} aria-hidden="true">
       <span className="ambient-orb ambient-orb-a" />
       <span className="ambient-orb ambient-orb-b" />
-      <span className="ambient-orb ambient-orb-c" />
-      <span className="ambient-wave ambient-wave-a" />
-      <span className="ambient-wave ambient-wave-b" />
-      <span className="ambient-rings" />
     </div>
   );
 }

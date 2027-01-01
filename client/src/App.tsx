@@ -1,23 +1,33 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ReactNode } from 'react';
+import { ReactNode, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ToastProvider, Wordmark } from './components/ui';
-import AppShell from './components/AppShell';
 import LandingPage from './pages/LandingPage';
-import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import DashboardPage from './pages/DashboardPage';
-import TransactionsPage from './pages/TransactionsPage';
-import AccountsPage from './pages/AccountsPage';
-import BudgetsPage from './pages/BudgetsPage';
-import GoalsPage from './pages/GoalsPage';
-import BillsPage from './pages/BillsPage';
-import ReportsPage from './pages/ReportsPage';
-import InsightsPage from './pages/InsightsPage';
-import SettingsPage from './pages/SettingsPage';
-import CalendarPage from './pages/CalendarPage';
+
+// Code-split: landing opens fast; auth/app screens load on demand.
+const AppShell = lazy(() => import('./components/AppShell'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const SignupPage = lazy(() => import('./pages/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const TransactionsPage = lazy(() => import('./pages/TransactionsPage'));
+const AccountsPage = lazy(() => import('./pages/AccountsPage'));
+const BudgetsPage = lazy(() => import('./pages/BudgetsPage'));
+const GoalsPage = lazy(() => import('./pages/GoalsPage'));
+const BillsPage = lazy(() => import('./pages/BillsPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const InsightsPage = lazy(() => import('./pages/InsightsPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+
+function PageFallback() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--cream)' }}>
+      <p style={{ fontFamily: 'var(--font-display)', fontSize: 22 }}><Wordmark />…</p>
+    </div>
+  );
+}
 
 /** Guards /app: waits for session restore, then requires a user. */
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -40,6 +50,7 @@ export default function App() {
     <AuthProvider>
      <ToastProvider>
       <BrowserRouter>
+       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -67,6 +78,7 @@ export default function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+       </Suspense>
       </BrowserRouter>
      </ToastProvider>
     </AuthProvider>

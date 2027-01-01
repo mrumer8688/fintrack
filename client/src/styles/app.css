@@ -1657,3 +1657,30 @@ body { text-rendering: optimizeLegibility; }
 .bc-brand { letter-spacing: 0; white-space: nowrap; }
 .bc-brand .wordmark-track { background: none; -webkit-background-clip: initial; background-clip: initial; color: #ffd8a8; }
 .logo, .auth-logo { letter-spacing: 0; white-space: nowrap; }
+
+
+/* ===== Performance pass (Umer: website slow/hang, scroll slow) =====
+   Same approved look/colours, far less paint cost:
+   - no backdrop blur / drop-shadow filters anywhere (biggest scroll cost)
+   - no background-position sheen/gradient sweeps (repaint every frame)
+   - background animation = 2 transform/opacity orbs per section, paused offscreen
+   - fixed app washes static; heavy shadows softened on scroll surfaces */
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.ring svg, .trend-line, .bc-chip { filter: none !important; }
+.btn.primary:hover:not(:disabled), .bar:hover { filter: none !important; }
+.lp-hero, .lp-dark, .dark-panel, .feature-wide, .lp-cta { animation: none !important; }
+.lp-nav::before { animation: none !important; }
+.btn.shine::after { display: none !important; }
+.shell-main::before, .shell-main::after { animation: none !important; }
+.lp-section::before, .lp-section::after, .lp-dark::before, .lp-dark::after,
+.lp-footer::before, .lp-cta::before, .lp-cta::after { animation: none !important; }
+.lp-hero::before, .lp-hero::after { animation-duration: 22s !important; will-change: auto; }
+.ambient-orb { will-change: auto; }
+.ambient-orb-a { width: 420px; height: 420px; animation-duration: 22s; }
+.ambient-orb-b { width: 400px; height: 400px; animation-duration: 26s; }
+.ambient-paused .ambient-orb { animation-play-state: paused !important; }
+.ambient-wave, .ambient-rings, .ambient-particle { display: none !important; }
+.lp-float-card { animation-duration: 7s; box-shadow: 0 14px 30px rgba(0,0,0,.32); }
+.lp-preview { box-shadow: 0 22px 44px rgba(0,0,0,.38); }
+.card { box-shadow: 0 10px 26px rgba(35,20,5,.10); }
+html { scroll-behavior: auto; }

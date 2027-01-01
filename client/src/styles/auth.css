@@ -236,3 +236,7 @@
     linear-gradient(155deg,#12151d 0%,#293041 40%,#3b4356 64%,#1a1512 100%);
   background-size:auto,auto,auto,38px 38px,38px 38px,auto,auto;
 }
+
+/* Performance pass: lighter auth background, no filters */
+.auth-page::before, .auth-page::after { animation-duration: 24s !important; will-change: auto !important; }
+.auth-submit:hover:not(:disabled) { filter: none !important; }
