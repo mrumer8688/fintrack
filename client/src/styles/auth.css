@@ -175,3 +175,29 @@
 /* Bug-fix: no entrance ghosting / backdrop blur on auth */
 .auth-left, .auth-card { animation: none !important; opacity: 1 !important; }
 .auth-chip { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+/* Colour richness pass: saturated aurora + chips, crisp text */
+.auth-page { background:
+  radial-gradient(720px 480px at 72% -14%, rgba(255,170,0,.92), transparent 62%),
+  radial-gradient(620px 460px at -12% 112%, rgba(240,100,0,.85), transparent 62%),
+  linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+  linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px),
+  linear-gradient(155deg,#2b1a0c,#453016 55%,#1f130a);
+  background-size:auto,auto,38px 38px,38px 38px,auto; }
+.auth-page::before { background:radial-gradient(circle, rgba(255,170,0,.98) 0%, rgba(255,140,0,.58) 40%, transparent 68%); }
+.auth-page::after { background:radial-gradient(circle, rgba(240,100,0,.98) 0%, rgba(220,47,2,.55) 40%, transparent 68%); }
+.chip-saved { background:rgba(0,200,150,.3); border-color:#00e0a4; color:#a7f3d0; box-shadow:0 10px 26px rgba(0,200,150,.45); }
+.chip-budget { background:rgba(240,100,0,.34); border-color:#ff8c00; color:#ffd9b3; box-shadow:0 10px 26px rgba(240,100,0,.5); }
+.chip-score { background:rgba(255,170,0,.3); border-color:#ffaa00; color:#ffe3a3; box-shadow:0 10px 26px rgba(255,170,0,.48); }
+.stat-chip { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.auth-card { background:linear-gradient(170deg,#ffffff,#fff0da); border-color:#f5cf9f;
+  box-shadow:0 38px 76px rgba(0,0,0,.55), 0 18px 44px rgba(240,100,0,.3); }
+.auth-card::before { background:linear-gradient(92deg,#dc2f02,#f06400 45%,#ff8c00 75%,#ffaa00); }
+.auth-eyebrow { background:#ffe0c2; border-color:#ff8c00; color:#c2410c; }
+.auth-submit { background:linear-gradient(92deg,#dc2f02,#f06400 45%,#ff8c00 75%,#ffaa00);
+  box-shadow:0 16px 34px rgba(240,100,0,.55); }
+.auth-submit:hover:not(:disabled) { box-shadow:0 22px 42px rgba(240,100,0,.65); filter:saturate(1.15) brightness(1.04); }
+.back-home { background:#fff3e2; border-color:#ffaa00; box-shadow:0 12px 28px rgba(0,0,0,.42), 0 8px 22px rgba(240,100,0,.35); }
+.field input, .field select { border-color:#f0cf9f; background:#fff6e9; }
+.field input:focus, .field select:focus { border-color:#f06400; box-shadow:0 0 0 4px rgba(240,100,0,.22); }
+.input-icon, .eye-btn, .auth-link { color:#dc2f02; }
