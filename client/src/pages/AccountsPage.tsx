@@ -1,9 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { api, ApiError } from '../lib/api';
-import { ACCOUNT_TYPES, CURRENCIES, PALETTE, Account, accountTypeLabel } from '../lib/types';
+import { ACCOUNT_TYPES, CURRENCIES, PALETTE, Account } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useSettings } from '../hooks/useSettings';
 import Icon from '../components/icons';
+import BankCard from '../components/BankCard';
+import { useAuth } from '../hooks/useAuth';
 import { ColorPicker, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHead, Skeleton, stagger, useToast } from '../components/ui';
 
 interface AccountsResponse { accounts: Account[]; totalBalance: number; }
@@ -42,7 +44,7 @@ function AccountForm({ initial, defaultCurrency, onClose, onSaved }: {
       <form onSubmit={submit}>
         {error && <div className="form-alert error">{error}</div>}
         <Field label="Account name" error={fields.name}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Meezan Bank, Cash, Easypaisa" required autoFocus />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Meezan Bank, Cash, EasyPaisa" required autoFocus />
         </Field>
         <div className="form-grid">
           <Field label="Type">
@@ -125,6 +127,7 @@ function TransferForm({ accounts, onClose, onSaved }: { accounts: Account[]; onC
 
 export default function AccountsPage() {
   const { fmt, currency } = useSettings();
+  const { user } = useAuth();
   const toast = useToast();
   const { data, error, loading, reload } = useFetch<AccountsResponse>('/accounts');
   const [adding, setAdding] = useState(false);
@@ -170,20 +173,23 @@ export default function AccountsPage() {
               <div className="amount">{fmt(data.totalBalance)}</div>
               <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'}</div>
             </div>
+            <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontWeight: 700, fontSize: 14 }}>
+              Tap any card to flip it and see the back.
+            </p>
             <div className="grid cols-3">
               {data.accounts.map((a, i) => (
-                <div key={a.id} className="card wallet-card" style={{ ...stagger(i + 1), background: `linear-gradient(140deg, ${a.color}, ${a.color}bb 60%, #23262d)` }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 2 }}>
-                    <span>
-                      <span className="w-type" style={{ display: 'block' }}>{accountTypeLabel(a.type)} · {a.currency}</span>
-                      <span className="w-name" style={{ display: 'block' }}>{a.name}</span>
-                    </span>
-                    <span className="w-actions">
-                      <button className="icon-btn" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a)}><Icon name="edit" size={15} /></button>
-                      <button className="icon-btn" aria-label={`Delete ${a.name}`} onClick={() => setDeleting(a)}><Icon name="trash" size={15} /></button>
-                    </span>
-                  </div>
-                  <div className="w-balance">{fmt(a.balance)}</div>
+                <div key={a.id} style={stagger(i + 1)}>
+                  <BankCard
+                    account={a}
+                    holder={user?.name}
+                    balance={fmt(a.balance)}
+                    actions={(
+                      <span className="w-actions">
+                        <button className="icon-btn" aria-label={`Edit ${a.name}`} onClick={(e) => { e.stopPropagation(); setEditing(a); }}><Icon name="edit" size={15} /></button>
+                        <button className="icon-btn" aria-label={`Delete ${a.name}`} onClick={(e) => { e.stopPropagation(); setDeleting(a); }}><Icon name="trash" size={15} /></button>
+                      </span>
+                    )}
+                  />
                 </div>
               ))}
             </div>

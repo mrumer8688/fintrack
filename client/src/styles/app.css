@@ -547,3 +547,87 @@ input[type='range'] { width: 100%; accent-color: var(--tangerine); height: 34px;
 .wallet-mini .w-name { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
 .wallet-mini .w-balance { font-family: var(--font-display); font-size: clamp(23px, 2.6vw, 30px); font-weight: 700; margin-top: auto; padding-top: 16px; white-space: nowrap; }
 .insight-strip { border-left: 6px solid var(--tangerine); }
+
+/* Realistic bank cards with flip (Accounts + Dashboard) */
+.bank-card { container-type: inline-size; aspect-ratio: 1.586; perspective: 1200px; width: 100%; }
+.bank-card-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.bank-card.flipped .bank-card-inner { transform: rotateY(180deg); }
+.bank-card-face {
+  position: absolute; inset: 0; border-radius: 5.5cqw; color: #fff; overflow: hidden;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 18px 38px rgba(35, 24, 10, 0.28), inset 0 1px 0 rgba(255,255,255,0.35);
+  padding: 6cqw 6.5cqw; display: flex; flex-direction: column; cursor: pointer;
+  transition: box-shadow 0.3s ease;
+}
+.bank-card:hover .bank-card-face { box-shadow: 0 24px 48px rgba(35, 24, 10, 0.34), inset 0 1px 0 rgba(255,255,255,0.4); }
+.bank-card-face::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(90cqw 60cqw at 108% -18%, rgba(255,255,255,0.28), transparent 55%),
+    radial-gradient(70cqw 55cqw at -12% 112%, rgba(0,0,0,0.28), transparent 58%),
+    linear-gradient(115deg, transparent 32%, rgba(255,255,255,0.14) 46%, transparent 60%);
+}
+.bank-card-face.back { transform: rotateY(180deg); padding: 0; }
+.bc-top { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 3cqw; }
+.bc-brand { font-family: var(--font-display); font-size: 6.2cqw; font-weight: 800; letter-spacing: 0.01em; text-shadow: 0 1px 3px rgba(0,0,0,0.35); }
+.bc-brand span { color: #ffd8a8; }
+.bc-brand.small { font-size: 4.6cqw; }
+.bc-top-right { display: flex; align-items: center; gap: 2.4cqw; }
+.bc-wave { width: 7.5cqw; height: 7.5cqw; opacity: 0.92; transform: rotate(90deg); }
+.bc-top-right .w-actions { display: flex; gap: 1.8cqw; }
+.bc-top-right .icon-btn {
+  background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35); color: #fff;
+  backdrop-filter: blur(4px); width: 8.5cqw; height: 8.5cqw; min-width: 30px; min-height: 30px;
+}
+.bc-chip-row { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin-top: 4.5cqw; }
+.bc-chip { width: 13.5cqw; height: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); }
+.bc-type { font-size: 3.6cqw; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.92; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+.bc-number {
+  position: relative; z-index: 2; display: flex; gap: 5.5cqw; margin-top: 4.2cqw;
+  font-family: 'Courier New', ui-monospace, monospace; font-size: 6.4cqw; font-weight: 700;
+  letter-spacing: 0.14em; color: rgba(255,255,255,0.97);
+  text-shadow: 0 1px 0 rgba(0,0,0,0.45), 0 -1px 0 rgba(255,255,255,0.25);
+  white-space: nowrap;
+}
+.bc-bottom { position: relative; z-index: 2; margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 4cqw; }
+.bc-holder, .bc-balance { display: flex; flex-direction: column; min-width: 0; }
+.bc-holder small, .bc-balance small { font-size: 3cqw; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.8; }
+.bc-holder strong { font-size: 4.6cqw; font-weight: 800; letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+.bc-holder em { font-style: normal; font-size: 3.6cqw; font-weight: 700; opacity: 0.88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-balance { text-align: right; align-items: flex-end; }
+.bc-balance strong { font-family: var(--font-display); font-size: 7.6cqw; font-weight: 800; line-height: 1.05; white-space: nowrap; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+.bc-flip-btn {
+  position: absolute; z-index: 3; right: 4.5cqw; bottom: 4cqw;
+  display: inline-flex; align-items: center; gap: 1.2cqw;
+  background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.4); color: #fff;
+  font: inherit; font-size: 3.2cqw; font-weight: 800; letter-spacing: 0.06em;
+  padding: 1.4cqw 3cqw; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px);
+  opacity: 0; transform: translateY(4px); transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.bank-card:hover .bc-flip-btn, .bc-flip-btn:focus-visible { opacity: 1; transform: none; }
+@media (hover: none) { .bc-flip-btn { opacity: 0.92; transform: none; } }
+.bc-flip-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Back */
+.bc-stripe { position: relative; z-index: 2; height: 15cqw; margin-top: 7cqw; background: linear-gradient(180deg, #101216, #23262d 55%, #101216); box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+.bc-back-body { position: relative; z-index: 2; padding: 5.5cqw 6.5cqw 0; display: flex; flex-direction: column; gap: 4cqw; }
+.bc-sign-row { display: flex; gap: 4cqw; align-items: stretch; }
+.bc-sign {
+  flex: 1; min-width: 0; border-radius: 2cqw; padding: 2.2cqw 3.5cqw; color: #2b2f38;
+  background: repeating-linear-gradient(0deg, #f6f1e7 0 3.2cqw, #e9e0cd 3.2cqw 3.5cqw);
+  display: flex; flex-direction: column; justify-content: center;
+}
+.bc-sign small { font-size: 2.7cqw; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8a7a5c; }
+.bc-sign strong { font-family: var(--font-display); font-style: italic; font-size: 5.4cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-cvv {
+  border-radius: 2cqw; padding: 2.2cqw 4cqw; background: rgba(255,255,255,0.94); color: #2b2f38;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.bc-cvv small { font-size: 2.7cqw; font-weight: 800; letter-spacing: 0.18em; color: #8a7a5c; }
+.bc-cvv strong { font-family: 'Courier New', ui-monospace, monospace; font-size: 5.6cqw; letter-spacing: 0.2em; }
+.bc-back-meta { display: flex; justify-content: space-between; align-items: center; font-size: 3.6cqw; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+.bc-back-note { margin: 0; font-size: 3.3cqw; line-height: 1.45; opacity: 0.85; max-width: 78%; }
+.bank-card.mini .bc-back-note { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bank-card-inner { transition: none; }
+  .bc-flip-btn { transition: none; }
+}

@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { daysUntil, fmtDate, moneyCompact } from '../lib/format';
 import type { Bill, DashboardData, InsightsData, ReportsData } from '../lib/types';
-import { accountTypeLabel } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../hooks/useAuth';
 import { useSettings } from '../hooks/useSettings';
 import AddTransactionModal from '../components/AddTransactionModal';
+import BankCard from '../components/BankCard';
 import TxRow, { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
 import { Donut, EmptyState, ErrorState, Heatmap, PageHead, Progress, Ring, RingCentreValue, Skeleton, stagger, useToast } from '../components/ui';
@@ -81,11 +81,9 @@ export default function DashboardPage() {
       {data.accounts.length > 0 && (
         <div className="grid cols-4" style={{ marginBottom: 18 }}>
           {data.accounts.slice(0, 4).map((a, i) => (
-            <Link key={a.id} to="/app/accounts" className="card wallet-mini" style={{ ...stagger(i), background: walletGradient(a.type) }}>
-              <span className="w-type">{accountTypeLabel(a.type)}</span>
-              <span className="w-name">{a.name}</span>
-              <span className="w-balance">{fmt(a.balance)}</span>
-            </Link>
+            <div key={a.id} style={stagger(i)}>
+              <BankCard account={a} holder={user?.name} balance={fmt(a.balance)} mini />
+            </div>
           ))}
         </div>
       )}
@@ -302,13 +300,3 @@ export default function DashboardPage() {
   );
 }
 
-function walletGradient(type: string): string {
-  switch (type) {
-    case 'bank': return 'linear-gradient(140deg, #23262d, #3a3f4a 60%, #8a6d1f)';
-    case 'cash': return 'linear-gradient(140deg, #0a8a66, #12b886 60%, #2fbf9b)';
-    case 'jazzcash': return 'linear-gradient(140deg, #c2255c, #e64980 45%, #e85d04)';
-    case 'easypaisa': return 'linear-gradient(140deg, #0b7285, #1098ad 60%, #15aabf)';
-    case 'card': return 'linear-gradient(140deg, #5f3dc4, #7048e8 60%, #9775fa)';
-    default: return 'linear-gradient(140deg, #d9480f, #e85d04 55%, #faa307)';
-  }
-}
