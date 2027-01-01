@@ -1306,45 +1306,51 @@ body { text-rendering: optimizeLegibility; }
 .wallet-chip i { box-shadow:0 0 14px currentColor; }
 .check-dot { background:rgba(0,224,164,.28); color:#2ee6a8; border-color:#00c896; }
 
-/* ===== Interactive pointer-reactive background (hover glow + click ripple) ===== */
-.fx-layer { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; border-radius:inherit; }
-.fx-glow { position:absolute; left:0; top:0; width:520px; height:520px; border-radius:50%;
-  pointer-events:none; opacity:.45; will-change:transform, opacity;
-  background:radial-gradient(circle, rgba(255,170,0,.85) 0%, rgba(240,100,0,.45) 38%, rgba(220,47,2,.16) 58%, transparent 72%);
-  transition:opacity .45s ease; }
-.fx-layer.fx-on .fx-glow { opacity:1; }
-.fx-light .fx-glow { width:460px; height:460px; opacity:.28;
-  background:radial-gradient(circle, rgba(255,170,0,.55) 0%, rgba(240,100,0,.26) 42%, transparent 70%); }
-.fx-light.fx-on .fx-glow { opacity:.65; }
-.fx-app { position:fixed; z-index:0; }
-.fx-app .fx-glow { width:440px; height:440px; opacity:.2;
-  background:radial-gradient(circle, rgba(255,170,0,.5) 0%, rgba(240,100,0,.22) 45%, transparent 70%); }
-.fx-app.fx-on .fx-glow { opacity:.5; }
-/* Smoke trail puffs left behind the cursor, fading gradually like smoke */
-.fx-puff { position:absolute; left:0; top:0; border-radius:50%; pointer-events:none;
-  opacity:0; will-change:transform, opacity; }
-.fx-puff-a { background:radial-gradient(circle, rgba(255,190,60,.85) 0%, rgba(255,140,0,.42) 42%, rgba(240,100,0,.14) 64%, transparent 74%); }
-.fx-puff-b { background:radial-gradient(circle, rgba(255,150,40,.8) 0%, rgba(220,47,2,.38) 46%, rgba(220,47,2,.12) 66%, transparent 76%); }
-.fx-light .fx-puff-a, .fx-app .fx-puff-a { background:radial-gradient(circle, rgba(255,170,0,.55) 0%, rgba(240,100,0,.26) 48%, transparent 72%); }
-.fx-light .fx-puff-b, .fx-app .fx-puff-b { background:radial-gradient(circle, rgba(255,140,0,.5) 0%, rgba(220,47,2,.22) 50%, transparent 74%); }
-.fx-burst { position:absolute; width:0; height:0; pointer-events:none; }
-.fx-ring { position:absolute; left:0; top:0; width:18px; height:18px; border-radius:50%;
-  border:3px solid rgba(255,170,0,.95); box-shadow:0 0 24px rgba(240,100,0,.65), inset 0 0 18px rgba(255,170,0,.5);
-  transform:translate(-50%,-50%) scale(.4); opacity:1; animation:fx-ripple .85s ease-out forwards; }
-.fx-ring-2 { border-color:rgba(240,100,0,.8); animation-delay:.12s; }
-.fx-light .fx-ring { border-color:rgba(240,100,0,.75); }
-.fx-spark { position:absolute; left:0; top:0; border-radius:50%;
-  background:radial-gradient(circle,#fff3d6,#ffaa00 60%,#f06400);
-  box-shadow:0 0 12px 3px rgba(255,170,0,.75);
-  transform:translate(-50%,-50%); opacity:1; animation:fx-spark .8s ease-out forwards; }
-@keyframes fx-ripple { to { transform:translate(-50%,-50%) scale(9); opacity:0; } }
-@keyframes fx-spark { to { transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.35); opacity:0; } }
-/* Content always above the fx layer, text crisp */
-.lp-section > *:not(.fx-layer), .auth-top, .auth-cols { position:relative; z-index:1; }
+/* ===== Ambient background animation (plays on its own, NO mouse) =====
+   Flowing tangerine/amber aurora orbs, drifting wave bands, rising
+   golden particles, pulsing contour rings. Transform/opacity only. */
+.ambient { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; border-radius:inherit; }
+.ambient-app { position:fixed; z-index:0; }
+.ambient-orb { position:absolute; border-radius:50%; pointer-events:none; will-change:transform, opacity; }
+.ambient-orb-a { width:560px; height:560px; right:-160px; top:-220px;
+  background:radial-gradient(circle, rgba(255,170,0,.85) 0%, rgba(240,100,0,.45) 40%, transparent 70%);
+  animation:mesh-drift 13s ease-in-out infinite; }
+.ambient-orb-b { width:520px; height:520px; left:-180px; bottom:-240px;
+  background:radial-gradient(circle, rgba(240,100,0,.9) 0%, rgba(220,47,2,.42) 42%, transparent 70%);
+  animation:mesh-drift-rev 16s ease-in-out infinite; }
+.ambient-orb-c { width:380px; height:380px; left:38%; top:55%;
+  background:radial-gradient(circle, rgba(255,190,60,.6) 0%, rgba(255,140,0,.28) 45%, transparent 72%);
+  animation:mesh-drift 19s ease-in-out infinite reverse; }
+.ambient-wave { position:absolute; left:-25%; width:150%; height:340px; border-radius:50%; pointer-events:none;
+  will-change:transform, opacity; }
+.ambient-wave-a { bottom:-210px;
+  background:radial-gradient(ellipse at center, rgba(255,150,0,.5) 0%, rgba(240,100,0,.22) 48%, transparent 72%);
+  animation:wave-flow 15s ease-in-out infinite; }
+.ambient-wave-b { top:-230px;
+  background:radial-gradient(ellipse at center, rgba(255,180,0,.42) 0%, rgba(220,47,2,.18) 50%, transparent 72%);
+  animation:wave-flow 19s ease-in-out infinite reverse; }
+@keyframes wave-flow { 0%,100% { transform:translateX(-4%) translateY(0) scaleY(1); opacity:.85; }
+  50% { transform:translateX(4%) translateY(-26px) scaleY(1.18); opacity:1; } }
+.ambient-rings { position:absolute; right:-130px; bottom:-170px; width:460px; height:460px; border-radius:50%;
+  pointer-events:none; border:2px solid rgba(255,170,0,.38);
+  box-shadow:0 0 0 44px rgba(255,170,0,.07), 0 0 0 92px rgba(240,100,0,.06), 0 0 0 144px rgba(255,170,0,.045);
+  animation:ring-pulse 10s ease-in-out infinite; will-change:transform, opacity; }
+.ambient-particle { position:absolute; bottom:6%; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, #ffd166 0%, rgba(255,170,0,.9) 45%, transparent 72%);
+  box-shadow:0 0 14px 4px rgba(255,170,0,.55);
+  animation:particle-rise linear infinite; will-change:transform, opacity; }
+/* Light sections + app: subtle warm version, readability first */
+.ambient-light .ambient-orb-a, .ambient-app .ambient-orb-a { opacity:.4; }
+.ambient-light .ambient-orb-b, .ambient-app .ambient-orb-b { opacity:.32; }
+.ambient-light .ambient-orb-c, .ambient-app .ambient-orb-c { opacity:.3; }
+.ambient-light .ambient-wave, .ambient-app .ambient-wave { opacity:.45; }
+.ambient-light .ambient-rings, .ambient-app .ambient-rings { opacity:.4; }
+.ambient-light .ambient-particle, .ambient-app .ambient-particle { opacity:.55; box-shadow:0 0 10px 3px rgba(255,170,0,.35); }
+/* Content always above the ambient layer, text crisp */
+.lp-section > *:not(.ambient), .auth-top, .auth-cols { position:relative; z-index:1; }
 .lp-hero-inner, .lp-dark > .lp-section { position:relative; z-index:2; }
 .shell-main > .topbar, .shell-main > .page { position:relative; z-index:1; }
 @media (prefers-reduced-motion: reduce) {
-  .fx-glow, .fx-ring, .fx-spark, .fx-puff { animation:none !important; transition:none !important; }
-  .fx-layer { display:none; }
+  .ambient { display:none; }
 }
 .lp-hero, .lp-dark, .lp-cta { position:relative; overflow:hidden; }
