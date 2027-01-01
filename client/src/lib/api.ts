@@ -1,4 +1,4 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
+export const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
 /** Download a CSV export (authenticated fetch -> blob -> browser download). */
 export async function downloadCsv(path = '/reports/export.csv', filename = 'fintrack-transactions.csv'): Promise<void> {

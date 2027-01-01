@@ -20,7 +20,7 @@ export function createApp() {
   app.use(cors({ origin: env.clientOrigins }));
   app.use(express.json());
 
-  app.get('/health', (_req, res) => {
+  app.get(['/health', '/api/health'], (_req, res) => {
     res.json({ status: 'ok', service: 'fintrack-api', time: new Date().toISOString() });
   });
 
