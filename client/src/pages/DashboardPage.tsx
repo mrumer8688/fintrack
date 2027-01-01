@@ -6,7 +6,6 @@ import type { Bill, DashboardData, InsightsData, ReportsData } from '../lib/type
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../hooks/useAuth';
 import { useSettings } from '../hooks/useSettings';
-import AddTransactionModal from '../components/AddTransactionModal';
 import BankCard from '../components/BankCard';
 import TxRow, { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
@@ -19,7 +18,6 @@ export default function DashboardPage() {
   const { data, error, loading, reload } = useFetch<DashboardData>('/dashboard');
   const { data: report } = useFetch<ReportsData>('/reports?months=6');
   const { data: insights } = useFetch<InsightsData>('/insights');
-  const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
 
   const hour = new Date().getHours();
@@ -47,7 +45,7 @@ export default function DashboardPage() {
   return (
     <>
       <PageHead title={`${greet}${first ? `, ${first}` : ''}`} sub="Your money at a glance — this month so far."
-        action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add Transaction</button>} />
+ />
 
       {isNew && (
         <div style={{ marginBottom: 18 }}>
@@ -306,7 +304,6 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
-      {adding && <AddTransactionModal onClose={() => setAdding(false)} onSaved={() => void reload()} />}
     </>
   );
 }

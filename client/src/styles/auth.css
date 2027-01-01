@@ -172,3 +172,6 @@
 .input-icon-wrap input { padding-left:44px !important; }
 .input-icon { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:#e85d04; display:grid; place-items:center; pointer-events:none; z-index:1; }
 .password-wrap input { padding-right:64px !important; }
+/* Bug-fix: no entrance ghosting / backdrop blur on auth */
+.auth-left, .auth-card { animation: none !important; opacity: 1 !important; }
+.auth-chip { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

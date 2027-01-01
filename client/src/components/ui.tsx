@@ -75,26 +75,14 @@ export function PageHead({ title, sub, action }: { title: string; sub?: string; 
   );
 }
 
-/** Animated count-up for balance numbers (approved video behaviour). */
 export function CountUp({ value, fmt }: { value: number; fmt: (n: number) => string }) {
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
-    let raf = 0; const start = performance.now(); const dur = 900;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - start) / dur);
-      setShown(Math.round(value * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return <>{fmt(shown)}</>;
+  return <>{fmt(value)}</>;
 }
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div className="skeleton-wrap" aria-label="Loading">
-      {Array.from({ length: rows }).map((_, i) => <div key={i} className="skeleton" style={{ animationDelay: `${i * 0.12}s` }} />)}
+      <div className="card loading-card"><span className="loading-dot" />Loading your money…</div>
+      {Array.from({ length: Math.max(0, rows - 1) }).map((_, i) => <div key={i} className="skeleton" />)}
     </div>
   );
 }

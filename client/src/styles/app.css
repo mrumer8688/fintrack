@@ -1092,3 +1092,43 @@ input[type='range'] { accent-color:#e85d04; }
 @media (prefers-reduced-motion: reduce){
   .lp-preview,.lp-cta-rings,.live-dot{animation:none !important;}
 }
+
+/* ===== Bug-fix pass: no ghost/blur/duplicate text, no blank load, readable sections ===== */
+/* Entrance animations with opacity:0 + delays caused ghost/double text in
+   recordings and slow devices. Content is now visible immediately, crisp. */
+.card, .page-head, .lp-nav, .lp-eyebrow, .lp-hero h1, .lp-hero .lp-sub, .lp-cta-row,
+.lp-chips, .lp-checks, .lp-wallet-chips, .lp-preview, .lp-cta, .faq-a, .chat-bubble,
+.modal, .toast, .more-sheet, .lp-mobile-menu {
+  animation: none !important; opacity: 1 !important;
+}
+.grid > .card, .stack > .card { animation-delay: 0s !important; }
+.card::after { display: none !important; } /* hover sheen layer = ghosting */
+.btn.primary::after, .btn.danger::after, .btn.shine::after { display: none !important; }
+.progress i::after { display: none !important; }
+.lp-preview { animation: none !important; }
+.lp-preview:hover { transform: translateY(-4px); }
+.bar, .lp-bar-pair i { animation: none !important; }
+/* Backdrop blur over animated backgrounds blurred text on low-end GPUs */
+.lp-nav, .lp-mobile-menu, .topbar, .modal-backdrop, .more-sheet-backdrop,
+.bottom-nav, .toast, .wallet-chip, .btn.glass-dark, .side-user {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.lp-nav { background: rgba(29,21,15,.96); }
+.topbar { background: var(--bg); }
+.lp-dark .card { backdrop-filter: none !important; background: rgba(255,255,255,.09); }
+/* Dark Insights was washed cream: .lp-section light bg covered the dark panel */
+.lp-dark .lp-section { background: transparent !important; }
+.lp-dark { color: #fff; }
+.lp-dark h2, .lp-dark h3, .lp-dark .card h3 { color: #fff; }
+.lp-dark .lp-section-head p, .lp-dark .muted-text, .lp-dark .card-head p { color: #e6d9c4; }
+/* Floating cards fully inside hero, never clipped */
+.lp-float-goal { right: 6px; top: -18px; }
+.lp-float-alert { left: 6px; bottom: 28px; }
+/* Loading: clear labelled card, subtle bars, no shimmer blur */
+.loading-card { display:flex; align-items:center; gap:12px; font-weight:800; color:var(--tangerine); }
+.loading-dot { width:14px; height:14px; border-radius:50%; background:var(--grad); flex:none;
+  animation: ring-pulse 1.1s ease-in-out infinite; }
+.skeleton { height: 84px; animation: none !important; background: var(--surface-2); opacity:.75; }
+/* Crisp text everywhere */
+body { text-rendering: optimizeLegibility; }
+.card, .lp-preview, .dark-panel, .feature-wide { will-change: auto; }
