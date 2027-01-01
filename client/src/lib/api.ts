@@ -1,0 +1,61 @@
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
+
+/** Download a CSV export (authenticated fetch -> blob -> browser download). */
+export async function downloadCsv(path = '/reports/export.csv', filename = 'fintrack-transactions.csv'): Promise<void> {
+  const token = localStorage.getItem('fintrack_token');
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    const err = new Error('Could not reach the server. Please check your connection and try again.') as ApiError;
+    err.status = 0;
+    throw err;
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    const err = new Error(data.message ?? 'Export failed. Please try again.') as ApiError;
+    err.status = res.status;
+    throw err;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface ApiError extends Error {
+  status: number;
+  fields?: Record<string, string>;
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('fintrack_token');
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+    });
+  } catch {
+    const err = new Error('Could not reach the server. Please check your connection and try again.') as ApiError;
+    err.status = 0;
+    throw err;
+  }
+  const data = (await res.json().catch(() => ({}))) as { message?: string; fields?: Record<string, string> };
+  if (!res.ok) {
+    const err = new Error(data.message ?? 'Something went wrong. Please try again.') as ApiError;
+    err.status = res.status;
+    err.fields = data.fields;
+    throw err;
+  }
+  return data as T;
+}

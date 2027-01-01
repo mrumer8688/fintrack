@@ -1,0 +1,144 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { api } from '../lib/api';
+import type { Account, Category, Transaction } from '../lib/types';
+import { useFetch } from '../hooks/useFetch';
+import { useSettings } from '../hooks/useSettings';
+import AddTransactionModal from '../components/AddTransactionModal';
+import TxRow from '../components/TxRow';
+import Icon from '../components/icons';
+import { ConfirmDialog, EmptyState, ErrorState, PageHead, Skeleton, stagger, useToast } from '../components/ui';
+
+interface TxResponse {
+  transactions: Transaction[]; total: number; page: number; pages: number;
+  totals: { income: number; expenses: number };
+}
+
+export default function TransactionsPage() {
+  const { fmt, currency } = useSettings();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState(params.get('search') ?? '');
+  const [type, setType] = useState('');
+  const [category, setCategory] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [page, setPage] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [deleting, setDeleting] = useState<Transaction | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+
+  useEffect(() => { setSearch(params.get('search') ?? ''); setPage(1); }, [params]);
+  useEffect(() => {
+    api<{ categories: Category[] }>('/categories').then((r) => setCategories(r.categories)).catch(() => {});
+    api<{ accounts: Account[] }>('/accounts').then((r) => setAccounts(r.accounts)).catch(() => {});
+  }, []);
+
+  const path = useMemo(() => {
+    const q = new URLSearchParams({ page: String(page), limit: '15' });
+    if (search.trim()) q.set('search', search.trim());
+    if (type) q.set('type', type);
+    if (category) q.set('category', category);
+    if (accountId) q.set('accountId', accountId);
+    return `/transactions?${q.toString()}`;
+  }, [search, type, category, accountId, page]);
+
+  const { data, error, loading, reload } = useFetch<TxResponse>(path);
+  const filtered = !!(search || type || category || accountId);
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      await api(`/transactions/${deleting.id}`, { method: 'DELETE' });
+      toast('Transaction deleted.');
+      setDeleting(null);
+      void reload();
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete.', 'error'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <PageHead title="Transactions" sub="Every rupee in and out, in one place."
+        action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add Transaction</button>} />
+
+      <div className="filter-row">
+        <span className="grow" style={{ position: 'relative' }}>
+          <input value={search} placeholder="Search merchant, note or category…"
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search transactions" />
+        </span>
+        <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type">
+          <option value="">All types</option><option value="income">Income</option>
+          <option value="expense">Expenses</option><option value="transfer">Transfers</option>
+        </select>
+        <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="Category">
+          <option value="">All categories</option>
+          {[...new Set(categories.map((c) => c.name))].map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setPage(1); }} aria-label="Account">
+          <option value="">All accounts</option>
+          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        {filtered && (
+          <button className="btn ghost" onClick={() => { setSearch(''); setType(''); setCategory(''); setAccountId(''); setPage(1); setParams({}); }}>
+            Clear
+          </button>
+        )}
+      </div>
+
+      {data && (
+        <div className="totals-strip">
+          <div className="card stat-card" style={stagger(0)}>
+            <div className="stat-label">Income {filtered ? '(filtered)' : ''}</div>
+            <div className="stat-value pos">{fmt(data.totals.income)}</div>
+          </div>
+          <div className="card stat-card" style={stagger(1)}>
+            <div className="stat-label">Expenses {filtered ? '(filtered)' : ''}</div>
+            <div className="stat-value neg">{fmt(data.totals.expenses)}</div>
+          </div>
+          <div className="card stat-card" style={stagger(2)}>
+            <div className="stat-label">Net</div>
+            <div className="stat-value">{fmt(data.totals.income - data.totals.expenses)}</div>
+          </div>
+        </div>
+      )}
+
+      {loading && !data ? <Skeleton rows={3} />
+        : error && !data ? <ErrorState message={error} onRetry={() => void reload()} />
+        : data && data.transactions.length === 0 ? (
+          <EmptyState icon="activity"
+            title={filtered ? 'No matches found' : 'No transactions yet'}
+            body={filtered ? 'Try a different search or clear the filters.' : 'Record your first income or expense and it will show up here.'}
+            action={!filtered ? <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add Transaction</button> : undefined} />
+        ) : data ? (
+          <>
+            <section className="card" style={stagger(1)}>
+              <div className="tx-list">
+                {data.transactions.map((tx) => (
+                  <TxRow key={tx.id} tx={tx} currency={currency} onEdit={setEditing} onDelete={setDeleting} />
+                ))}
+              </div>
+            </section>
+            {data.pages > 1 && (
+              <div className="pagination">
+                <button className="btn ghost small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Previous</button>
+                <span>Page {data.page} of {data.pages}</span>
+                <button className="btn ghost small" disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)}>Next →</button>
+              </div>
+            )}
+          </>
+        ) : null}
+
+      {adding && <AddTransactionModal onClose={() => setAdding(false)} onSaved={() => void reload()} />}
+      {editing && <AddTransactionModal initial={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} />}
+      {deleting && (
+        <ConfirmDialog title="Delete this transaction?"
+          body={`“${deleting.merchant || deleting.category}” (${fmt(deleting.amount)}) will be removed and your account balance will be updated.`}
+          busy={busy} onCancel={() => setDeleting(null)} onConfirm={() => void confirmDelete()} />
+      )}
+    </>
+  );
+}

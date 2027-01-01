@@ -1,0 +1,258 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { CopilotPreview, WhatIf } from '../components/InsightWidgets';
+import Icon from '../components/icons';
+import { Heatmap, Progress, Ring, stagger } from '../components/ui';
+import '../styles/auth.css';
+
+const FEATURES = [
+  ['wallet', 'icon-orange', 'Accounts & wallets', 'Cash, bank and mobile wallets like Easypaisa or JazzCash — every balance in one place, with easy transfers between them.'],
+  ['activity', 'icon-sky', 'Income & expenses', 'Record money in and out in seconds, with categories, notes and search. Your totals update instantly.'],
+  ['budget', 'icon-amber', 'Smart budgets', 'Set an overall monthly limit or per-category budgets, and see exactly how much is left before you overspend.'],
+  ['target', 'icon-mint', 'Savings goals', 'Umrah, an emergency fund, a new laptop — set a target, add money step by step and watch the ring fill up.'],
+  ['bill', 'icon-rose', 'Bills & reminders', 'Electricity, internet, rent — track due dates, pay from an account and never miss a deadline again.'],
+  ['chart', 'icon-violet', 'Reports & export', 'Income vs expenses, category breakdowns, savings trends and one-tap CSV export for Excel or Sheets.'],
+] as const;
+
+const FAQS = [
+  ['Is FinTrack free to use?', 'Yes. Create an account and start tracking right away — accounts, transactions, budgets, goals, bills, reports and insights are all included.'],
+  ['Does FinTrack connect to my bank?', 'No. You add your accounts and transactions yourself, so your bank login details are never asked for and never leave your bank. Your FinTrack password is stored securely and never shown anywhere.'],
+  ['Which currency does it support?', 'Pakistani Rupee (Rs) is the default, and you can switch to USD, EUR, GBP, AED or SAR in Settings at any time.'],
+  ['What is the financial health score?', 'A score out of 100 built from your real activity: savings rate, budget control, bills paid on time and impulse spending. New accounts start with no score until there is enough data — never a made-up number.'],
+  ['Can I use it on my phone?', 'Yes. FinTrack is fully responsive, with a bottom navigation bar on mobile and a sidebar on desktop, in light or dark theme.'],
+  ['Can I download my data?', 'Any time. Export all your transactions as a CSV file from Reports or Settings and open it in Excel or Google Sheets.'],
+] as const;
+
+export default function LandingPage() {
+  const { user } = useAuth();
+  const [openFaq, setOpenFaq] = useState(0);
+  const heatDays = useMemo(() => Array.from({ length: 84 }, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (83 - i));
+    const wave = Math.abs(Math.sin(i * 1.7)) * 4200 + (i % 7 === 5 ? 3800 : 0) + (i % 11 === 0 ? 2600 : 0);
+    return { date: d.toISOString().slice(0, 10), total: Math.round(wave) };
+  }), []);
+
+  return (
+    <div className="lp">
+      <div className="lp-nav-wrap">
+        <header className="lp-nav">
+          <Link to="/" className="logo"><span className="logo-mark">F</span>Fin<span>Track</span></Link>
+          <nav className="lp-links" aria-label="Landing">
+            <a href="#features">Features</a>
+            <a href="#insights">Insights</a>
+            <a href="#how">How it works</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          {user ? (
+            <Link to="/app" className="btn primary" style={{ marginLeft: 'auto' }}>Open Dashboard</Link>
+          ) : (
+            <>
+              <Link to="/login" className="lp-login" style={{ marginLeft: 'auto' }}>Log In</Link>
+              <Link to="/signup" className="btn primary">Get Started</Link>
+            </>
+          )}
+        </header>
+      </div>
+
+      <section className="lp-hero">
+        <div className="lp-hero-inner">
+          <div>
+            <span className="lp-eyebrow"><Icon name="spark" size={14} />Smart personal finance</span>
+            <h1>Don&apos;t just track money.<br /><em>Understand it.</em></h1>
+            <p className="lp-sub">
+              Income, expenses, budgets and savings — all in one place, clear and simple.
+              A financial health score, spending heatmap and smart insights show you exactly where your money goes.
+            </p>
+            <div className="lp-cta-row">
+              <Link to={user ? '/app' : '/signup'} className="btn primary">Get Started Free</Link>
+              <a href="#features" className="btn light">See how it works</a>
+            </div>
+            <div className="lp-chips auth-chips" style={{ marginTop: 28 }}>
+              <span className="stat-chip chip-saved">Saved <b>Rs 58,580</b></span>
+              <span className="stat-chip chip-budget">Budget <b>72% used</b></span>
+              <span className="stat-chip chip-score">Health Score <b>82/100</b></span>
+            </div>
+          </div>
+
+          <div className="lp-preview" aria-label="Dashboard preview">
+            <div className="lp-preview-head">
+              <b>Your dashboard</b>
+              <span className="badge orange">Preview data</span>
+            </div>
+            <div className="lp-balance">
+              <div className="k">Total Balance</div>
+              <div className="v">Rs 248,650</div>
+              <div style={{ color: '#e8e2d9', fontSize: 13 }}>Across 3 accounts</div>
+            </div>
+            <div className="lp-mini-grid">
+              <div className="lp-mini"><div className="k">Income</div><div className="v pos">Rs 145,000</div></div>
+              <div className="lp-mini"><div className="k">Expenses</div><div className="v neg">Rs 86,420</div></div>
+              <div className="lp-mini">
+                <div className="k">Umrah Goal</div>
+                <div className="v">68%</div>
+                <Progress percent={68} color="#0ca678" />
+              </div>
+              <div className="lp-mini">
+                <div className="k">Budget left</div>
+                <div className="v">Rs 21,580</div>
+                <Progress percent={72} />
+              </div>
+            </div>
+            <p className="muted-text" style={{ margin: '14px 0 0', fontSize: 12.5 }}>
+              Example numbers for Preview only — your account starts at zero with your real money.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-section" id="features">
+        <div className="lp-section-head">
+          <span className="lp-kicker">Everything in one place</span>
+          <h2>Built for real life, <em>not spreadsheets</em></h2>
+          <p>Nine connected screens that share the same data — add a transaction once and your balance, budget, reports and health score all update.</p>
+        </div>
+        <div className="grid cols-3">
+          {FEATURES.map(([icon, cls, title, body], i) => (
+            <div key={title} className="card feature-card" style={stagger(i)}>
+              <div className={`stat-icon ${cls}`}><Icon name={icon} size={24} /></div>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp-dark" id="insights">
+        <div className="lp-section">
+          <div className="lp-section-head">
+            <span className="lp-kicker" style={{ color: '#faa307' }}>Insights</span>
+            <h2>See your money <em style={{ color: '#faa307' }}>clearly</em></h2>
+            <p>A health score from your real activity, a heatmap of daily spending, and tools that turn small habits into big savings. Preview examples below.</p>
+          </div>
+          <div className="grid cols-3" style={{ marginBottom: 18 }}>
+            <div className="card" style={{ ...stagger(0), textAlign: 'center' }}>
+              <div className="card-head" style={{ textAlign: 'left' }}>
+                <div><h3>Financial health</h3><p>Preview score</p></div>
+                <span className="badge green">Strong</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <Ring percent={82} size={150} stroke={14} color="#2fbf9b">
+                  <span className="big" style={{ fontSize: 42 }}>82</span>
+                  <span className="small">out of 100</span>
+                </Ring>
+              </div>
+              <p className="muted-text" style={{ marginBottom: 0 }}>Savings rate, budget control, bills on time and impulse spending — explained in plain words.</p>
+            </div>
+            <div className="card span-2" style={stagger(1)}>
+              <div className="card-head">
+                <div><h3>Spending heatmap</h3><p>84 days at a glance — Preview data</p></div>
+                <span className="badge orange"><Icon name="flame" size={13} />Daily spending</span>
+              </div>
+              <Heatmap days={heatDays} fmt={(n) => `Rs ${n.toLocaleString()}`} />
+              <p className="muted-text" style={{ marginBottom: 0 }}>Weekend spikes and heavy days jump out instantly, so you know exactly which habits to change.</p>
+            </div>
+          </div>
+          <div className="grid cols-2">
+            <div className="card" style={stagger(2)}>
+              <div className="card-head">
+                <div><h3>AI Copilot</h3><p>Ask questions about your money</p></div>
+                <span className="badge orange">Preview</span>
+              </div>
+              <CopilotPreview />
+            </div>
+            <div className="card" style={stagger(3)}>
+              <div className="card-head">
+                <div><h3>What-If simulator</h3><p>Try it — drag the slider</p></div>
+              </div>
+              <WhatIf />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lp-section" id="how">
+        <div className="lp-section-head">
+          <span className="lp-kicker">How it works</span>
+          <h2>From zero to <em>in control</em> in minutes</h2>
+          <p>No bank login, no complicated setup. Your account starts at zero — everything you see is your real money.</p>
+        </div>
+        <div className="grid cols-3">
+          {[
+            ['1', 'Create your account', 'Sign up with your name, email and currency. It takes less than a minute.'],
+            ['2', 'Add accounts & transactions', 'Add cash, bank or mobile wallet, then record income and expenses as they happen.'],
+            ['3', 'Budget, save & improve', 'Set budgets and goals, pay bills on time, and watch your health score climb.'],
+          ].map(([n, title, body], i) => (
+            <div key={n} className="card step-card" style={stagger(i)}>
+              <div className="step-num">{n}</div>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp-section" id="faq" style={{ paddingTop: 0 }}>
+        <div className="lp-section-head">
+          <span className="lp-kicker">FAQ</span>
+          <h2>Questions, <em>answered</em></h2>
+        </div>
+        <div style={{ maxWidth: 780, margin: '0 auto' }}>
+          {FAQS.map(([q, a], i) => (
+            <div key={q} className={`card faq-item ${openFaq === i ? 'open' : ''}`} style={stagger(i)}>
+              <button className="faq-q" onClick={() => setOpenFaq(openFaq === i ? -1 : i)} aria-expanded={openFaq === i}>
+                {q}<span className="chev">+</span>
+              </button>
+              {openFaq === i && <div className="faq-a">{a}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="lp-cta-wrap">
+        <section className="lp-cta">
+          <h2>Your money, <em>finally clear.</em></h2>
+          <p>Join FinTrack today and turn confusion into confidence — one transaction, one budget, one goal at a time.</p>
+          <Link to={user ? '/app' : '/signup'} className="btn primary" style={{ padding: '16px 34px', fontSize: 16, borderRadius: 15 }}>
+            Get Started Free
+          </Link>
+        </section>
+      </div>
+
+      <footer className="lp-footer">
+        <div className="lp-footer-inner">
+          <div style={{ maxWidth: 300 }}>
+            <Link to="/" className="logo" style={{ marginBottom: 12 }}><span className="logo-mark">F</span>Fin<span>Track</span></Link>
+            <p style={{ lineHeight: 1.65, fontSize: 14, margin: '10px 0 0' }}>
+              Don&apos;t just track money. Understand it. Income, expenses, budgets, goals and bills — clear and simple.
+            </p>
+          </div>
+          <div>
+            <h4>Product</h4>
+            <a href="#features">Features</a>
+            <a href="#insights">Insights</a>
+            <a href="#how">How it works</a>
+            <a href="#faq">FAQ</a>
+          </div>
+          <div>
+            <h4>Account</h4>
+            <Link to="/signup">Create account</Link>
+            <Link to="/login">Log in</Link>
+            <Link to="/forgot-password">Forgot password</Link>
+          </div>
+          <div>
+            <h4>Inside the app</h4>
+            <Link to="/app">Dashboard</Link>
+            <Link to="/app/budgets">Budgets</Link>
+            <Link to="/app/goals">Goals</Link>
+            <Link to="/app/reports">Reports</Link>
+          </div>
+        </div>
+        <div className="lp-footer-bottom">
+          <span>© {new Date().getFullYear()} FinTrack. Made for smarter everyday money.</span>
+          <span>Preview numbers on this page are examples only.</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,177 @@
+import { useState } from 'react';
+import { downloadCsv } from '../lib/api';
+import type { ReportsData } from '../lib/types';
+import { useFetch } from '../hooks/useFetch';
+import { useSettings } from '../hooks/useSettings';
+import { catColor } from '../components/TxRow';
+import Icon from '../components/icons';
+import { Donut, EmptyState, ErrorState, PageHead, Progress, Skeleton, stagger, useToast } from '../components/ui';
+
+export default function ReportsPage() {
+  const { fmt } = useSettings();
+  const toast = useToast();
+  const [months, setMonths] = useState(6);
+  const [exporting, setExporting] = useState(false);
+  const { data, error, loading, reload } = useFetch<ReportsData>(`/reports?months=${months}`);
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      await downloadCsv();
+      toast('Your transactions CSV is downloading.');
+    } catch (e) { toast(e instanceof Error ? e.message : 'Export failed.', 'error'); }
+    finally { setExporting(false); }
+  }
+
+  const maxBar = Math.max(1, ...(data?.series.flatMap((s) => [s.income, s.expenses]) ?? [1]));
+  const savedSeries = data?.series ?? [];
+  const maxSaved = Math.max(1, ...savedSeries.map((s) => Math.abs(s.saved)));
+  const W = 640; const H = 180; const PAD = 26;
+  const points = savedSeries.map((s, i) => {
+    const x = savedSeries.length <= 1 ? W / 2 : PAD + (i * (W - PAD * 2)) / (savedSeries.length - 1);
+    const y = H / 2 - (s.saved / maxSaved) * (H / 2 - PAD);
+    return `${x},${y}`;
+  }).join(' ');
+  const hasData = !!data && (data.totals.income > 0 || data.totals.expenses > 0);
+
+  return (
+    <>
+      <PageHead title="Reports" sub="Understand your spending patterns over time."
+        action={(
+          <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={months} onChange={(e) => setMonths(Number(e.target.value))} aria-label="Time range"
+              style={{ padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font-body)', fontWeight: 700 }}>
+              <option value={3}>Last 3 months</option>
+              <option value={6}>Last 6 months</option>
+              <option value={12}>Last 12 months</option>
+            </select>
+            <button className="btn primary" disabled={exporting} onClick={() => void exportCsv()}>
+              <Icon name="download" size={16} />{exporting ? 'Preparing…' : 'Export CSV'}
+            </button>
+          </span>
+        )} />
+
+      {loading && !data ? <Skeleton rows={3} />
+        : error && !data ? <ErrorState message={error} onRetry={() => void reload()} />
+        : data && !hasData ? (
+          <EmptyState icon="chart" title="Nothing to report yet"
+            body="Once you record income and expenses, your charts, category breakdown and savings trend will appear here." />
+        ) : data ? (
+          <div className="stack">
+            <div className="totals-strip" style={{ marginBottom: 0 }}>
+              <div className="card stat-card" style={stagger(0)}>
+                <div className="stat-label">Total income</div>
+                <div className="stat-value pos">{fmt(data.totals.income)}</div>
+                <div className="stat-sub">Last {months} months</div>
+              </div>
+              <div className="card stat-card" style={stagger(1)}>
+                <div className="stat-label">Total expenses</div>
+                <div className="stat-value neg">{fmt(data.totals.expenses)}</div>
+                <div className="stat-sub">Last {months} months</div>
+              </div>
+              <div className="card stat-card" style={stagger(2)}>
+                <div className="stat-label">Total saved</div>
+                <div className="stat-value">{fmt(data.totals.saved)}</div>
+                <div className="stat-sub">{data.totals.income > 0 ? `${Math.round((data.totals.saved / data.totals.income) * 100)}% of income` : ''}</div>
+              </div>
+            </div>
+
+            <section className="card" style={stagger(1)}>
+              <div className="card-head">
+                <div><h3>Income vs expenses</h3><p>Month by month</p></div>
+                <div className="chart-legend">
+                  <span><i style={{ background: '#0ca678' }} />Income</span>
+                  <span><i style={{ background: '#e85d04' }} />Expenses</span>
+                </div>
+              </div>
+              <div className="bars">
+                {data.series.map((s, i) => (
+                  <div key={s.month} className="bar-group">
+                    <div className="bar-pair">
+                      <div className="bar income" style={{ height: `${(s.income / maxBar) * 100}%`, animationDelay: `${i * 0.07}s` }}
+                        title={`${s.label} income: ${fmt(s.income)}`} />
+                      <div className="bar expense" style={{ height: `${(s.expenses / maxBar) * 100}%`, animationDelay: `${i * 0.07 + 0.05}s` }}
+                        title={`${s.label} expenses: ${fmt(s.expenses)}`} />
+                    </div>
+                    <span className="bar-label">{s.label}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <div className="grid cols-2">
+              <section className="card" style={stagger(2)}>
+                <div className="card-head"><div><h3>Spending by category</h3><p>Where the money went</p></div></div>
+                {data.categories.length === 0 ? <p className="muted-text">No expenses in this period.</p> : (
+                  <div className="donut-wrap">
+                    <Donut segments={data.categories.map((c) => ({ label: c.category, value: c.amount, color: catColor(c.category) }))}
+                      centre={<><span className="small">Spent</span><span className="big" style={{ fontSize: 22 }}>{fmt(data.totals.expenses)}</span></>} />
+                    <div className="legend">
+                      {data.categories.slice(0, 7).map((c) => (
+                        <div key={c.category} className="legend-row">
+                          <i style={{ background: catColor(c.category) }} />
+                          <span className="grow">{c.category}</span>
+                          <span className="muted-text">{Math.round(c.percent)}%</span>
+                          <b>{fmt(c.amount)}</b>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <section className="card" style={stagger(3)}>
+                <div className="card-head"><div><h3>Savings trend</h3><p>Income minus expenses, monthly</p></div></div>
+                <svg className="trend-line" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Savings trend chart">
+                  <defs>
+                    <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#faa307" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="#e85d04" stopOpacity="0.04" />
+                    </linearGradient>
+                  </defs>
+                  <line x1={PAD} x2={W - PAD} y1={H / 2} y2={H / 2} stroke="var(--border)" strokeWidth="1.5" strokeDasharray="5 5" />
+                  {savedSeries.length > 1 && (
+                    <polygon points={`${PAD},${H / 2} ${points} ${W - PAD},${H / 2}`} fill="url(#trendFill)" />
+                  )}
+                  <polyline points={points} fill="none" stroke="#e85d04" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                  {savedSeries.map((s, i) => {
+                    const [x, y] = points.split(' ')[i].split(',').map(Number);
+                    return (
+                      <g key={s.month}>
+                        <circle cx={x} cy={y} r="5.5" fill="#fff" stroke="#e85d04" strokeWidth="3">
+                          <title>{s.label}: saved {fmt(s.saved)}</title>
+                        </circle>
+                        <text x={x} y={H - 4} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--muted-2)">{s.label}</text>
+                      </g>
+                    );
+                  })}
+                </svg>
+                <p className="muted-text" style={{ marginBottom: 0 }}>
+                  {data.totals.saved >= 0
+                    ? `You saved ${fmt(data.totals.saved)} in this period. Keep the line going up!`
+                    : `You spent ${fmt(Math.abs(data.totals.saved))} more than you earned in this period.`}
+                </p>
+              </section>
+            </div>
+
+            <section className="card" style={stagger(4)}>
+              <div className="card-head"><div><h3>Top places you spend</h3><p>Your biggest merchants and payees</p></div></div>
+              {data.topMerchants.length === 0 ? <p className="muted-text">Add a “where / who” when recording expenses to see your top places here.</p> : (
+                <div className="stack" style={{ gap: 14 }}>
+                  {data.topMerchants.slice(0, 6).map((m) => (
+                    <div key={m.name}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 7 }}>
+                        <b>{m.name} <span className="muted-text" style={{ fontWeight: 600 }}>· {m.count} time{m.count === 1 ? '' : 's'}</span></b>
+                        <b className="num">{fmt(m.amount)}</b>
+                      </div>
+                      <Progress percent={(m.amount / Math.max(1, data.topMerchants[0].amount)) * 100} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+    </>
+  );
+}
