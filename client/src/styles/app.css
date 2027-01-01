@@ -1501,3 +1501,55 @@ body { text-rendering: optimizeLegibility; }
 @media (prefers-reduced-motion: reduce) {
   .lp-hero, .lp-dark, .dark-panel, .feature-wide { animation:none !important; }
 }
+
+/* ===== Enhanced charcoal ONLY (Umer) =====
+   Richer, deeper, beautiful charcoal base: deep ink-charcoal with a
+   blue-charcoal highlight band and warm undertone at the edges, soft
+   vignette depth. Accents, animation intensity and layout unchanged. */
+:root { --charcoal:#202634; --charcoal-2:#3b4356; }
+.lp-hero, .lp-dark {
+  background:
+    radial-gradient(760px 500px at 92% -10%, rgba(250,163,7,.68), transparent 62%),
+    radial-gradient(720px 540px at -8% 112%, rgba(232,93,4,.68), transparent 62%),
+    radial-gradient(620px 420px at 50% 42%, rgba(244,140,6,.3), transparent 68%),
+    linear-gradient(115deg, transparent 30%, rgba(255,214,150,.14) 48%, rgba(250,163,7,.2) 52%, transparent 70%),
+    linear-gradient(rgba(255,190,80,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,190,80,.07) 1px, transparent 1px),
+    radial-gradient(120% 90% at 50% 0%, rgba(148,170,214,.16), transparent 55%),
+    linear-gradient(155deg,#12151d 0%,#293041 38%,#3b4356 62%,#1a1512 100%);
+  background-size:auto,auto,auto,260% 100%,38px 38px,38px 38px,auto,auto;
+}
+.sidebar {
+  background:
+    radial-gradient(420px 340px at 50% 112%, rgba(250,163,7,.92), transparent 68%),
+    radial-gradient(340px 260px at 112% -6%, rgba(244,140,6,.68), transparent 65%),
+    radial-gradient(300px 420px at -30% 46%, rgba(217,72,15,.5), transparent 68%),
+    linear-gradient(rgba(255,190,80,.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,190,80,.08) 1px, transparent 1px),
+    radial-gradient(110% 60% at 50% 0%, rgba(148,170,214,.18), transparent 55%),
+    linear-gradient(180deg,#12151d 0%,#293041 42%,#3b4356 68%,#171310 100%);
+  background-size:auto,auto,auto,34px 34px,34px 34px,auto,auto;
+}
+.dark-panel, .feature-wide {
+  background:
+    radial-gradient(460px 300px at 105% -22%, rgba(250,163,7,.66), transparent 62%),
+    radial-gradient(400px 330px at -12% 120%, rgba(232,93,4,.62), transparent 65%),
+    linear-gradient(115deg, transparent 32%, rgba(255,214,150,.13) 50%, transparent 68%),
+    radial-gradient(110% 80% at 50% 0%, rgba(148,170,214,.16), transparent 55%),
+    linear-gradient(155deg,#12151d 0%,#293041 40%,#3b4356 64%,#1a1512 100%);
+  background-size:auto,auto,260% 100%,auto,auto;
+}
+.lp-footer {
+  background:
+    radial-gradient(680px 420px at 92% -30%, rgba(250,163,7,.8), transparent 64%),
+    radial-gradient(560px 380px at -8% 118%, rgba(232,93,4,.72), transparent 64%),
+    linear-gradient(rgba(255,190,80,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,190,80,.07) 1px, transparent 1px),
+    radial-gradient(110% 80% at 50% 0%, rgba(148,170,214,.15), transparent 55%),
+    linear-gradient(180deg,#171b24 0%,#293041 55%,#100d0b 100%);
+  background-size:auto,auto,38px 38px,38px 38px,auto,auto;
+}
+.lp-nav { background:linear-gradient(120deg, rgba(18,21,29,.98), rgba(41,48,65,.98) 55%, rgba(26,21,18,.98)); }
+.bottom-nav { background:linear-gradient(140deg,#171b24,#3b4356 60%,#1a1512); }
+.lp-cta { background:linear-gradient(120deg,#171b24 0%,#8a2e02 26%,#e85d04 48%,#faa307 66%,#3b4356 100%); background-size:260% 260%; }
+.balance-card, .lp-balance { background:linear-gradient(135deg,#293041,#e85d04 55%,#faa307); }
