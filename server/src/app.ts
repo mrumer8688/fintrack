@@ -13,12 +13,13 @@ import insightRoutes from './routes/insights';
 import categoryRoutes from './routes/categories';
 import dashboardRoutes from './routes/dashboard';
 import settingsRoutes from './routes/settings';
+import featureRoutes from './routes/features';
 
 /** Builds the Express app without listening (so tests can mount it). */
 export function createApp() {
   const app = express();
   app.use(cors({ origin: env.clientOrigins }));
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' }));
 
   app.get(['/health', '/api/health'], (_req, res) => {
     res.json({ status: 'ok', service: 'fintrack-api', time: new Date().toISOString() });
@@ -35,6 +36,7 @@ export function createApp() {
   app.use('/api/categories', categoryRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/settings', settingsRoutes);
+  app.use('/api', featureRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

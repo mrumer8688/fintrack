@@ -1,5 +1,5 @@
 export interface Account { id: string; name: string; type: string; balance: number; currency: string; color: string; }
-export interface Category { id: string; name: string; kind: 'income' | 'expense' | string; color: string; isDefault: boolean; }
+export interface Category { id: string; name: string; kind: 'income' | 'expense' | string; color: string; isDefault: boolean; icon?: string; isCustom?: boolean; }
 export interface Transaction {
   id: string; type: 'income' | 'expense' | 'transfer' | string; amount: number; category: string;
   accountId: string; accountName: string; toAccountId?: string | null; toAccountName?: string | null;

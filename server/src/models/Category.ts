@@ -7,6 +7,7 @@ const categorySchema = new Schema(
     name: { type: String, required: true, trim: true },
     kind: { type: String, enum: ['income', 'expense'], default: 'expense' },
     color: { type: String, default: '#e85d04' },
+    icon: { type: String, default: 'spark' },
     isDefault: { type: Boolean, default: false },
   },
   { timestamps: true },

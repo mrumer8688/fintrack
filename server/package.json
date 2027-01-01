@@ -10,7 +10,8 @@
     "seed:categories": "tsx src/scripts/seedCategories.ts",
     "test:db": "tsx scripts/verifyDb.ts",
     "test:auth": "tsx scripts/verifyAuth.ts",
-    "test:step4": "tsx scripts/verifyStep4.ts"
+    "test:step4": "tsx scripts/verifyStep4.ts",
+    "test:features": "tsx scripts/verifyFeatures.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

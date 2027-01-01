@@ -19,6 +19,13 @@ const userSchema = new Schema(
         weeklySummary: { type: Boolean, default: false },
       },
     },
+    notificationState: [
+      {
+        key: { type: String, required: true },
+        status: { type: String, enum: ['read', 'dismissed'], required: true },
+        updatedAt: { type: Date, default: Date.now },
+      },
+    ],
     // Password reset: only the SHA-256 hash of the token is stored.
     resetTokenHash: { type: String, default: null, select: false },
     resetTokenExpires: { type: Date, default: null, select: false },

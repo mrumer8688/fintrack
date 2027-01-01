@@ -26,6 +26,11 @@ const P: Record<string, string> = {
   phone: 'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   lock: 'M6 11h12v10H6zM9 11V8a3 3 0 0 1 6 0v3',
+  cart: 'M3 4h2l2.4 12.2a1 1 0 0 0 1 .8h9.9a1 1 0 0 0 1-.8L21 8H6M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  car: 'M5 16 6.5 9.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 16M4 16h16v4h-2.5M4 20h2.5M7.5 20h9M7 13h.01M17 13h.01',
+  heart: 'M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z',
+  book: 'M5 4h13v16H5zM5 4v16M9 8h6',
+  gift: 'M4 11h16v10H4zM12 11v10M4 7h16v4H4zM12 7a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 7a3 3 0 1 0-3-3c0 2 3 3 3 3z',
   flame: 'M12 3c1 4-4 5.5-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.5 7 13 4.5 12 3z',
 };
 export default function Icon({ name, size = 20 }: { name: string; size?: number }) {

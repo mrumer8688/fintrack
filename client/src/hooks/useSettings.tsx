@@ -16,6 +16,7 @@ const Ctx = createContext<SettingsValue | null>(null);
 function applyTheme(theme?: string) {
   if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem('fintrack_theme', theme === 'dark' ? 'dark' : 'light'); } catch { /* private mode */ }
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -30,7 +31,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     } catch { /* shell still works with defaults */ }
   }, []);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    try { applyTheme(localStorage.getItem('fintrack_theme') ?? 'light'); } catch { /* ignore */ }
+    void reload();
+  }, [reload]);
   useEffect(() => () => applyTheme('light'), []);
 
   const update = useCallback(async (patch: Partial<Settings>) => {

@@ -17,6 +17,7 @@ import BillsPage from './pages/BillsPage';
 import ReportsPage from './pages/ReportsPage';
 import InsightsPage from './pages/InsightsPage';
 import SettingsPage from './pages/SettingsPage';
+import CalendarPage from './pages/CalendarPage';
 
 /** Guards /app: waits for session restore, then requires a user. */
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="bills" element={<BillsPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="insights" element={<InsightsPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

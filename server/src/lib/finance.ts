@@ -198,6 +198,8 @@ export function serializeCategory(category: Doc) {
     kind: category.kind as string,
     color: category.color as string,
     isDefault: Boolean(category.isDefault),
+    icon: (category.icon as string) ?? 'spark',
+    isCustom: Boolean(category.user),
   };
 }
 

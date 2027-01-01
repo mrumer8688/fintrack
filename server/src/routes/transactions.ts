@@ -51,6 +51,8 @@ const querySchema = z.object({
   category: z.string().trim().max(40).optional(),
   accountId: z.string().optional(),
   from: z.string().optional(),
+  minAmount: z.coerce.number().min(0).optional(),
+  maxAmount: z.coerce.number().min(0).optional(),
   to: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -69,6 +71,12 @@ router.get(
       if (!isValidId(query.accountId)) return notFound(res, 'Account');
       const accountObjectId = new Types.ObjectId(query.accountId);
       filter.$or = [{ account: accountObjectId }, { toAccount: accountObjectId }];
+    }
+    if (query.minAmount !== undefined || query.maxAmount !== undefined) {
+      const amount: Record<string, number> = {};
+      if (query.minAmount !== undefined) amount.$gte = query.minAmount;
+      if (query.maxAmount !== undefined) amount.$lte = query.maxAmount;
+      filter.amount = amount;
     }
     if (query.from || query.to) {
       const date: Record<string, Date> = {};

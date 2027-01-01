@@ -5,6 +5,7 @@ import type { Account, Category, Transaction } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useSettings } from '../hooks/useSettings';
 import AddTransactionModal from '../components/AddTransactionModal';
+import ImportCsvModal from '../components/ImportCsvModal';
 import TxRow from '../components/TxRow';
 import Icon from '../components/icons';
 import { ConfirmDialog, EmptyState, ErrorState, PageHead, Skeleton, stagger, useToast } from '../components/ui';
@@ -22,6 +23,11 @@ export default function TransactionsPage() {
   const [type, setType] = useState('');
   const [category, setCategory] = useState('');
   const [accountId, setAccountId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [importing, setImporting] = useState(false);
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -42,11 +48,15 @@ export default function TransactionsPage() {
     if (type) q.set('type', type);
     if (category) q.set('category', category);
     if (accountId) q.set('accountId', accountId);
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    if (minAmount) q.set('minAmount', minAmount);
+    if (maxAmount) q.set('maxAmount', maxAmount);
     return `/transactions?${q.toString()}`;
-  }, [search, type, category, accountId, page]);
+  }, [search, type, category, accountId, from, to, minAmount, maxAmount, page]);
 
   const { data, error, loading, reload } = useFetch<TxResponse>(path);
-  const filtered = !!(search || type || category || accountId);
+  const filtered = !!(search || type || category || accountId || from || to || minAmount || maxAmount);
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -63,7 +73,12 @@ export default function TransactionsPage() {
   return (
     <>
       <PageHead title="Your Transactions" sub="Every rupee in and out, in one place."
-        action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add Transaction</button>} />
+        action={(
+          <span className="head-actions">
+            <button className="btn ghost" onClick={() => setImporting(true)}><Icon name="download" size={16} />Import CSV</button>
+            <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add Transaction</button>
+          </span>
+        )} />
 
       <div className="filter-row">
         <span className="grow" style={{ position: 'relative' }}>
@@ -84,9 +99,26 @@ export default function TransactionsPage() {
           <option value="">All accounts</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
+        <label className="filter-field">From
+          <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" />
+        </label>
+        <label className="filter-field">To
+          <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" />
+        </label>
+        <label className="filter-field">Min amount
+          <input type="number" min="0" inputMode="decimal" value={minAmount} placeholder="0"
+            onChange={(e) => { setMinAmount(e.target.value); setPage(1); }} aria-label="Minimum amount" />
+        </label>
+        <label className="filter-field">Max amount
+          <input type="number" min="0" inputMode="decimal" value={maxAmount} placeholder="Any"
+            onChange={(e) => { setMaxAmount(e.target.value); setPage(1); }} aria-label="Maximum amount" />
+        </label>
         {filtered && (
-          <button className="btn ghost" onClick={() => { setSearch(''); setType(''); setCategory(''); setAccountId(''); setPage(1); setParams({}); }}>
-            Clear
+          <button className="btn ghost" onClick={() => {
+            setSearch(''); setType(''); setCategory(''); setAccountId('');
+            setFrom(''); setTo(''); setMinAmount(''); setMaxAmount(''); setPage(1); setParams({});
+          }}>
+            Clear filters
           </button>
         )}
       </div>
@@ -145,6 +177,7 @@ export default function TransactionsPage() {
           </>
         ) : null}
 
+      {importing && <ImportCsvModal onClose={() => setImporting(false)} onImported={() => void reload()} />}
       {adding && <AddTransactionModal onClose={() => setAdding(false)} onSaved={() => void reload()} />}
       {editing && <AddTransactionModal initial={editing} onClose={() => setEditing(null)} onSaved={() => void reload()} />}
       {deleting && (

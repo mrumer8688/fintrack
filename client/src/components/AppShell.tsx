@@ -6,12 +6,13 @@ import AddTransactionModal from './AddTransactionModal';
 import Icon from './icons';
 import { LogoMark } from './ui';
 import AmbientFx from './AmbientFx';
+import NotificationBell from './NotificationBell';
 
 const NAV = [
   ['/app', 'Dashboard', 'home'], ['/app/transactions', 'Transactions', 'activity'],
   ['/app/accounts', 'Accounts', 'wallet'], ['/app/budgets', 'Budgets', 'budget'],
   ['/app/goals', 'Goals', 'target'], ['/app/bills', 'Bills', 'bill'],
-  ['/app/reports', 'Reports', 'chart'], ['/app/insights', 'Insights', 'spark'],
+  ['/app/calendar', 'Calendar', 'calendar'], ['/app/reports', 'Reports', 'chart'], ['/app/insights', 'Insights', 'spark'],
   ['/app/settings', 'Settings', 'gear'],
 ] as const;
 const BOTTOM = [NAV[0], ['/app/transactions', 'Activity', 'activity'], NAV[3], NAV[4]] as const;
@@ -37,14 +38,14 @@ export default function AppShell() {
           <Link to="/app" className="logo"><LogoMark />Fin<span>Track</span></Link>
           <nav className="side-nav" aria-label="Main">
             <span className="side-label">Menu</span>
-            {NAV.slice(0, 6).map(([to, label, icon]) => (
+            {NAV.slice(0, 7).map(([to, label, icon]) => (
               <NavLink key={to} to={to} end={to === '/app'}
                 className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
                 <Icon name={icon} size={19} />{label}
               </NavLink>
             ))}
             <span className="side-label">Insights</span>
-            {NAV.slice(6).map(([to, label, icon]) => (
+            {NAV.slice(7).map(([to, label, icon]) => (
               <NavLink key={to} to={to} end={to === '/app'}
                 className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
                 <Icon name={icon} size={19} />{label}
@@ -73,6 +74,7 @@ export default function AppShell() {
                 placeholder="Search transactions…" aria-label="Search transactions" />
             </form>
             <span className="period-pill"><Icon name="calendar" size={15} />This Month</span>
+            <NotificationBell />
             <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setAdding(true)}>
               <Icon name="plus" size={17} /><span className="add-btn-label">Add Transaction</span>
             </button>

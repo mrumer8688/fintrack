@@ -5,6 +5,7 @@ import { CURRENCIES, Settings } from '../lib/types';
 import { useSettings } from '../hooks/useSettings';
 import { useAuth } from '../hooks/useAuth';
 import Icon from '../components/icons';
+import CategoriesManager from '../components/CategoriesManager';
 import { ErrorState, Field, PageHead, Skeleton, Toggle, stagger, useToast } from '../components/ui';
 
 export default function SettingsPage() {
@@ -101,7 +102,10 @@ export default function SettingsPage() {
             <button className="btn ghost" disabled={exporting} onClick={() => void exportCsv()}>
               <Icon name="download" size={16} />{exporting ? 'Preparing…' : 'Export transactions (CSV)'}
             </button>
+            <p className="muted-text">To import a CSV, open Transactions and choose Import CSV.</p>
           </section>
+
+          <CategoriesManager />
         </div>
 
         <div className="stack">
