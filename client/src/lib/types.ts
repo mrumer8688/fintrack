@@ -36,7 +36,7 @@ export interface InsightsData {
   insights: { title: string; body: string; tone: string }[];
   totals: { income: number; expenses: number; saved: number };
 }
-export const PALETTE = ['#f06400', '#ffaa00', '#00c896', '#4361ee', '#9b5de5', '#f7256e', '#00b4d8', '#ff8c00', '#06d6a0', '#e01e5a'];
+export const PALETTE = ['#e85d04', '#faa307', '#2fbf9b', '#4361ee', '#9b5de5', '#e64980', '#00b4d8', '#f48c06', '#06d6a0', '#d6336c'];
 export const ACCOUNT_TYPES = [['bank','Bank'],['cash','Cash'],['jazzcash','JazzCash'],['easypaisa','EasyPaisa'],['card','Card'],['other','Other']] as const;
 export const accountTypeLabel = (t: string) => ACCOUNT_TYPES.find(([v]) => v === t)?.[1] ?? t;
 export const CURRENCIES = ['PKR', 'USD', 'EUR', 'GBP', 'AED', 'SAR'];

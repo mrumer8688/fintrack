@@ -3,9 +3,9 @@ import { PALETTE, Transaction } from '../lib/types';
 import Icon from './icons';
 
 const KNOWN: Record<string, string> = {
-  Food: '#f06400', Bills: '#ffaa00', Shopping: '#f7256e', Transport: '#0090e0',
-  Health: '#00b386', Education: '#7b2ff7', Entertainment: '#ff8c00',
-  Salary: '#009e77', Freelance: '#00c896', Other: '#9b5de5',
+  Food: '#e85d04', Bills: '#faa307', Shopping: '#e64980', Transport: '#0090e0',
+  Health: '#2fbf9b', Education: '#845ef7', Entertainment: '#f48c06',
+  Salary: '#009e77', Freelance: '#2fbf9b', Other: '#9b5de5',
 };
 export function catColor(name: string): string {
   if (KNOWN[name]) return KNOWN[name];
@@ -24,7 +24,7 @@ export default function TxRow({ tx, currency, onEdit, onDelete }: {
   const sub = isTransfer
     ? `Transfer · ${fmtDate(tx.date)}${tx.note ? ` · ${tx.note}` : ''}`
     : `${tx.category} · ${tx.accountName} · ${fmtDate(tx.date)}${tx.note ? ` · ${tx.note}` : ''}`;
-  const color = isTransfer ? '#7b2ff7' : tx.type === 'income' ? '#00b386' : catColor(tx.category);
+  const color = isTransfer ? '#845ef7' : tx.type === 'income' ? '#2fbf9b' : catColor(tx.category);
   return (
     <div className="tx-row">
       <span className="tx-icon" style={{ background: `${color}30`, color }}>

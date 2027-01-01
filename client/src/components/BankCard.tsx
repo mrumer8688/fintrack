@@ -24,9 +24,9 @@ function Chip() {
           <stop offset="100%" stopColor="#c8912a" />
         </linearGradient>
       </defs>
-      <rect x="1" y="1" width="44" height="32" rx="6" fill="url(#bc-chip-gold)" stroke="rgba(90,60,0,.45)" />
-      <path d="M1 12h14M1 22h14M45 12H31M45 22H31M15 1v11M31 1v11M15 22v11M31 22v11" stroke="rgba(90,60,0,.5)" strokeWidth="1.6" fill="none" />
-      <rect x="15" y="11" width="16" height="12" rx="3" fill="none" stroke="rgba(90,60,0,.55)" strokeWidth="1.6" />
+      <rect x="1" y="1" width="44" height="32" rx="6" fill="url(#bc-chip-gold)" stroke="rgba(35,38,45,.45)" />
+      <path d="M1 12h14M1 22h14M45 12H31M45 22H31M15 1v11M31 1v11M15 22v11M31 22v11" stroke="rgba(35,38,45,.5)" strokeWidth="1.6" fill="none" />
+      <rect x="15" y="11" width="16" height="12" rx="3" fill="none" stroke="rgba(35,38,45,.55)" strokeWidth="1.6" />
     </svg>
   );
 }
