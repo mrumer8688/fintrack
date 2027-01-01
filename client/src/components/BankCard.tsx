@@ -2,6 +2,7 @@ import { ReactNode, useState } from 'react';
 import type { Account } from '../lib/types';
 import { accountTypeLabel } from '../lib/types';
 import Icon from './icons';
+import { Wordmark } from './ui';
 
 export function cardGradient(type: string): string {
   switch (type) {
@@ -66,7 +67,7 @@ export default function BankCard({ account, holder, balance, actions, mini = fal
           title="Tap to see the back of the card"
         >
           <div className="bc-top">
-            <span className="bc-brand">Fin<span>Track</span></span>
+            <span className="bc-brand"><Wordmark /></span>
             <span className="bc-top-right">
               <Contactless />
               {actions}
@@ -122,7 +123,7 @@ export default function BankCard({ account, holder, balance, actions, mini = fal
             </div>
             <div className="bc-back-meta">
               <span>{accountTypeLabel(account.type)} · {account.currency}</span>
-              <span className="bc-brand small">Fin<span>Track</span></span>
+              <span className="bc-brand small"><Wordmark /></span>
             </div>
             <p className="bc-back-note">
               This card shows your FinTrack account balance. Keep your login details private and never share your password.

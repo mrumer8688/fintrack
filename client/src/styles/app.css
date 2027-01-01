@@ -1638,3 +1638,22 @@ body { text-rendering: optimizeLegibility; }
 [data-theme='dark'] .segmented button.active { background:#3b4356; color:#fff; }
 [data-theme='dark'] .filter-pills { background:#202634; }
 [data-theme='dark'] .modal, [data-theme='dark'] .bell-panel, [data-theme='dark'] .more-sheet { background:#202634; color:#fdf6ef; }
+
+
+/* Wordmark: FinTrack is ONE word — no flex gap/space between Fin and Track.
+   (Previously the bare text node "Fin" and the <span>Track</span> were separate
+   flex items in .logo/.auth-logo, so the 10px gap split the name.) */
+.wordmark { display: inline; white-space: nowrap; letter-spacing: 0; margin: 0; padding: 0; }
+.logo .wordmark, .auth-logo .wordmark {
+  background: none; -webkit-background-clip: initial; background-clip: initial;
+  color: inherit; letter-spacing: 0; white-space: nowrap;
+}
+.wordmark-track, .logo .wordmark-track, .auth-logo .wordmark-track {
+  background: linear-gradient(92deg, #f48c06, #faa307);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  letter-spacing: 0; margin: 0; padding: 0; white-space: nowrap;
+}
+.topbar .mobile-logo .wordmark { color: var(--text); }
+.bc-brand { letter-spacing: 0; white-space: nowrap; }
+.bc-brand .wordmark-track { background: none; -webkit-background-clip: initial; background-clip: initial; color: #ffd8a8; }
+.logo, .auth-logo { letter-spacing: 0; white-space: nowrap; }

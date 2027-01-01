@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { CopilotPreview, WhatIf } from '../components/InsightWidgets';
 import Icon from '../components/icons';
-import { Donut, Heatmap, LogoMark, Progress, Ring, RingCentreValue, stagger } from '../components/ui';
+import { Donut, Heatmap, LogoMark, Progress, Wordmark, Ring, RingCentreValue, stagger } from '../components/ui';
 import '../styles/auth.css';
 import AmbientFx from '../components/AmbientFx';
 
@@ -52,7 +52,7 @@ export default function LandingPage() {
       <div className="lp-nav-wrap">
         <header className="lp-nav">
           <span className="lp-scroll-line" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
-          <Link to="/" className="logo"><LogoMark />Fin<span>Track</span></Link>
+          <Link to="/" className="logo"><LogoMark /><Wordmark /></Link>
           <nav className="lp-links" aria-label="Landing">
             {[['features', 'Features'], ['insights', 'Insights'], ['how', 'How it works'], ['faq', 'FAQ']].map(([id, label]) => (
               <a key={id} href={`#${id}`} className={activeLink === id ? 'active' : ''} onClick={() => setActiveLink(id)}>{label}</a>
@@ -338,7 +338,7 @@ export default function LandingPage() {
       <footer className="lp-footer">
         <div className="lp-footer-inner">
           <div style={{ maxWidth: 300 }}>
-            <Link to="/" className="logo" style={{ marginBottom: 12 }}><LogoMark />Fin<span>Track</span></Link>
+            <Link to="/" className="logo" style={{ marginBottom: 12 }}><LogoMark /><Wordmark /></Link>
             <p style={{ lineHeight: 1.65, fontSize: 14, margin: '10px 0 0' }}>
               Don&apos;t just track money. Understand it. Income, expenses, budgets, goals and bills — clear and simple.
             </p>

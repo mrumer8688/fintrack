@@ -226,6 +226,11 @@ export function Toggle({ checked, onChange, label, sub }: { checked: boolean; on
 export const stagger = (i: number) => ({ animationDelay: `${Math.min(i, 10) * 0.06}s` });
 
 /** Approved chart-bars logo mark. */
+/** FinTrack wordmark: one word, no gap between Fin and Track. */
+export function Wordmark() {
+  return <span className="wordmark">Fin<span className="wordmark-track">Track</span></span>;
+}
+
 export function LogoMark() {
   return (
     <span className="logo-mark" aria-hidden="true">

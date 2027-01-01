@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
-import { ToastProvider } from './components/ui';
+import { ToastProvider, Wordmark } from './components/ui';
 import AppShell from './components/AppShell';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -26,7 +26,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--cream)' }}>
         <p style={{ fontFamily: 'var(--font-display)', fontSize: 22 }}>
-          Fin<span style={{ color: 'var(--tangerine)' }}>Track</span>…
+          <Wordmark />…
         </p>
       </div>
     );

@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { SettingsProvider } from '../hooks/useSettings';
 import AddTransactionModal from './AddTransactionModal';
 import Icon from './icons';
-import { LogoMark } from './ui';
+import { LogoMark, Wordmark } from './ui';
 import AmbientFx from './AmbientFx';
 import NotificationBell from './NotificationBell';
 
@@ -35,7 +35,7 @@ export default function AppShell() {
     <SettingsProvider>
       <div className="shell">
         <aside className="sidebar">
-          <Link to="/app" className="logo"><LogoMark />Fin<span>Track</span></Link>
+          <Link to="/app" className="logo"><LogoMark /><Wordmark /></Link>
           <nav className="side-nav" aria-label="Main">
             <span className="side-label">Menu</span>
             {NAV.slice(0, 7).map(([to, label, icon]) => (
@@ -67,7 +67,7 @@ export default function AppShell() {
         <div className="shell-main">
           <AmbientFx variant="app" />
           <header className="topbar">
-            <Link to="/app" className="logo mobile-logo"><LogoMark />Fin<span>Track</span></Link>
+            <Link to="/app" className="logo mobile-logo"><LogoMark /><Wordmark /></Link>
             <form className="search-box" onSubmit={onSearch} role="search">
               <Icon name="search" size={18} />
               <input value={search} onChange={(e) => setSearch(e.target.value)}

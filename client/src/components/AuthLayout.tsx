@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ReactNode } from 'react';
 import '../styles/auth.css';
-import { LogoMark } from './ui';
+import { LogoMark, Wordmark } from './ui';
 import AmbientFx from './AmbientFx';
 
 /** Approved full-background auth layout (landing + login design). */
@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <AmbientFx variant="dark" />
       <header className="auth-top">
         <Link to="/" className="auth-logo">
-          <LogoMark />Fin<span>Track</span>
+          <LogoMark /><Wordmark />
         </Link>
         <Link to="/" className="back-home">
           <span className="arrow">←</span>Back to home
