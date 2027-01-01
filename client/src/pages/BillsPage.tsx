@@ -117,10 +117,10 @@ function PayForm({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void; 
 function dueBadge(b: Bill) {
   if (b.paid) return <span className="badge green">Paid{b.paidAt ? ` · ${fmtDate(b.paidAt)}` : ''}</span>;
   const d = daysUntil(b.dueDate);
-  if (d < 0) return <span className="badge red">{Math.abs(d)} day{Math.abs(d) === 1 ? '' : 's'} overdue</span>;
-  if (d === 0) return <span className="badge amber">Due today</span>;
-  if (d <= 3) return <span className="badge amber">Due in {d} day{d === 1 ? '' : 's'}</span>;
-  return <span className="badge grey">Due in {d} days</span>;
+  if (d < 0) return <span className="badge red">OVERDUE · {Math.abs(d)}d</span>;
+  if (d <= 3) return <span className="badge red">DUE SOON</span>;
+  if (d <= 7) return <span className="badge amber">THIS WEEK</span>;
+  return <span className="badge grey">LATER · {d}d</span>;
 }
 
 export default function BillsPage() {
@@ -171,7 +171,7 @@ export default function BillsPage() {
       <span className="tx-actions" style={{ alignItems: 'center' }}>
         {b.paid
           ? <button className="btn ghost small" onClick={() => void unpay(b)}>Undo</button>
-          : <button className="btn primary small" onClick={() => setPaying(b)}>Pay</button>}
+          : <button className="btn ghost small pay-outline" onClick={() => setPaying(b)}>Pay</button>}
         <button className="icon-btn" aria-label={`Edit ${b.name}`} onClick={() => setEditing(b)}><Icon name="edit" size={15} /></button>
         <button className="icon-btn danger" aria-label={`Delete ${b.name}`} onClick={() => setDeleting(b)}><Icon name="trash" size={15} /></button>
       </span>
@@ -180,7 +180,7 @@ export default function BillsPage() {
 
   return (
     <>
-      <PageHead title="Bills" sub="Never miss a due date again."
+      <PageHead title="Bills & Recurring" sub="Never miss a due date again."
         action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add Bill</button>} />
 
       {loading && !data ? <Skeleton rows={3} />
@@ -197,21 +197,31 @@ export default function BillsPage() {
                 <div className="stat-value">{fmt(dueTotal)}</div>
                 <div className="stat-sub">{upcoming.length} upcoming bill{upcoming.length === 1 ? '' : 's'}</div>
               </div>
-              <div className="card stat-card" style={stagger(1)}>
+              <div className="card stat-card tone-mint" style={stagger(1)}>
                 <div className="stat-label">Paid</div>
                 <div className="stat-value pos">{fmt(paid.reduce((s, b) => s + b.amount, 0))}</div>
                 <div className="stat-sub">{paid.length} bill{paid.length === 1 ? '' : 's'} settled</div>
               </div>
+              <div className="card stat-card tone-rose" style={stagger(2)}>
+                <div className="stat-label">Due soon</div>
+                <div className="stat-value neg">{upcoming.filter((b) => daysUntil(b.dueDate) <= 3).length}</div>
+                <div className="stat-sub">Due within 3 days</div>
+              </div>
+              <div className="card stat-card tone-amber" style={stagger(3)}>
+                <div className="stat-label">Next due</div>
+                <div className="stat-value" style={{ fontSize: 22 }}>{upcoming[0] ? fmtDate(upcoming[0].dueDate) : '—'}</div>
+                <div className="stat-sub">{upcoming[0] ? upcoming[0].name : 'Nothing upcoming'}</div>
+              </div>
             </div>
             <section className="card" style={stagger(1)}>
-              <div className="card-head"><div><h3>Upcoming</h3><p>Sorted by due date</p></div></div>
+              <div className="card-head"><div><h3>Upcoming Bills</h3><p>Sorted by due date</p></div></div>
               {upcoming.length === 0
                 ? <p className="muted-text">All clear — nothing due right now. Well done!</p>
                 : <div className="tx-list">{upcoming.map(row)}</div>}
             </section>
             {paid.length > 0 && (
               <section className="card" style={stagger(2)}>
-                <div className="card-head"><div><h3>Paid</h3><p>Settled bills</p></div></div>
+                <div className="card-head"><div><h3>Paid Bills</h3><p>Settled bills</p></div></div>
                 <div className="tx-list">{paid.map(row)}</div>
               </section>
             )}

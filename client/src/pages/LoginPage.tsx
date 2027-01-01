@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../hooks/useAuth';
 import { ApiError } from '../lib/api';
+import Icon from '../components/icons';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -40,19 +41,20 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <p className="auth-eyebrow">WELCOME BACK</p>
-      <h2 className="auth-title">Log in to FinTrack</h2>
+      <h2 className="auth-title">Login to <em className="title-em">FinTrack</em></h2>
       <p className="auth-note">Your money, clear and simple. Pick up right where you left off.</p>
       {alert && <div className="form-alert error">{alert}</div>}
       <form onSubmit={onSubmit} noValidate>
         <div className={`field${errors.email ? ' has-error' : ''}`}>
           <label htmlFor="email">Email address</label>
-          <input id="email" type="email" autoComplete="email" placeholder="you@example.com"
-            value={email} onChange={(e) => setEmail(e.target.value)} />
+          <div className="input-icon-wrap"><span className="input-icon" aria-hidden="true"><Icon name="mail" size={17} /></span><input id="email" type="email" autoComplete="email" placeholder="you@example.com"
+            value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           {errors.email && <div className="field-error">{errors.email}</div>}
         </div>
         <div className={`field${errors.password ? ' has-error' : ''}`}>
           <label htmlFor="password">Password</label>
-          <div className="password-wrap">
+          <div className="password-wrap input-icon-wrap">
+            <span className="input-icon" aria-hidden="true"><Icon name="lock" size={17} /></span>
             <input id="password" type={show ? 'text' : 'password'} autoComplete="current-password"
               placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
             <button type="button" className="eye-btn" onClick={() => setShow(!show)}>
@@ -66,7 +68,7 @@ export default function LoginPage() {
           <Link className="auth-link" to="/forgot-password">Forgot password?</Link>
         </div>
         <button className="auth-submit" type="submit" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log In'}
+          {busy ? 'Logging in…' : 'Login →'}
         </button>
       </form>
       <p className="auth-switch">

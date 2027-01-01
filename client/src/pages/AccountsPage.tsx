@@ -150,7 +150,7 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageHead title="Accounts" sub="Bank, cash and mobile wallets — all your money in one view."
+      <PageHead title="Your Accounts" sub="Bank, cash and mobile wallets — all your money in one view."
         action={(
           <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button className="btn ghost" disabled={!data || data.accounts.length < 2} onClick={() => setTransferring(true)}>

@@ -63,12 +63,33 @@ export function ConfirmDialog({ title, body, confirmLabel = 'Delete', busy, onCa
 
 /* ---------- Page states ---------- */
 export function PageHead({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
+  const comma = title.indexOf(', ');
+  const words = title.split(' ');
+  const head = comma > 0 ? title.slice(0, comma + 2) : words.length > 1 ? `${words.slice(0, -1).join(' ')} ` : title;
+  const tail = comma > 0 ? title.slice(comma + 2) : words.length > 1 ? words[words.length - 1] : '';
   return (
     <div className="page-head">
-      <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+      <div><h1>{head}{tail && <em className="title-em">{tail}</em>}</h1>{sub && <p>{sub}</p>}</div>
       {action && <div className="page-head-action">{action}</div>}
     </div>
   );
+}
+
+/** Animated count-up for balance numbers (approved video behaviour). */
+export function CountUp({ value, fmt }: { value: number; fmt: (n: number) => string }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
+    let raf = 0; const start = performance.now(); const dur = 900;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / dur);
+      setShown(Math.round(value * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{fmt(shown)}</>;
 }
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return (

@@ -16,8 +16,8 @@ export default function InsightsPage() {
   const { fmt, currency } = useSettings();
   const { data, error, loading, reload } = useFetch<InsightsData>('/insights');
 
-  if (loading && !data) return (<><PageHead title="Insights" sub="Your financial health, clearly explained." /><Skeleton rows={3} /></>);
-  if (error && !data) return (<><PageHead title="Insights" /><ErrorState message={error} onRetry={() => void reload()} /></>);
+  if (loading && !data) return (<><PageHead title="Smart Insights" sub="Your financial health, clearly explained." /><Skeleton rows={3} /></>);
+  if (error && !data) return (<><PageHead title="Smart Insights" /><ErrorState message={error} onRetry={() => void reload()} /></>);
   if (!data) return null;
 
   const { health } = data;
@@ -25,7 +25,7 @@ export default function InsightsPage() {
 
   return (
     <>
-      <PageHead title="Insights" sub="Your financial health, clearly explained." />
+      <PageHead title="Smart Insights" sub="Your financial health, clearly explained." />
       <div className="stack">
         <div className="grid main-side">
           <section className="card" style={stagger(0)}>

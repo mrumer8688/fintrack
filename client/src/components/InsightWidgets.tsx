@@ -46,7 +46,7 @@ export function WhatIf({ currency = 'PKR', defaultCut = 5000, goalTarget = 20000
       <input type="range" min={0} max={30000} step={500} value={cut}
         onChange={(e) => setCut(Number(e.target.value))} aria-label="Monthly spending cut" />
       <div className="whatif-out">
-        <div className="card"><div className="v">{money(yearly, currency)}</div><div className="k">Saved in 1 year</div></div>
+        <div className="card whatif-main"><div className="v">{money(yearly, currency)}</div><div className="k">Saved in 1 year</div></div>
         <div className="card"><div className="v">{money(withGrowth, currency)}</div><div className="k">With 8% growth</div></div>
         <div className="card">
           <div className="v">{cut > 0 ? `${monthsToGoal} mo` : '—'}</div>

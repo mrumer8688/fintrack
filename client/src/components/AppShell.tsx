@@ -35,7 +35,15 @@ export default function AppShell() {
         <aside className="sidebar">
           <Link to="/app" className="logo"><LogoMark />Fin<span>Track</span></Link>
           <nav className="side-nav" aria-label="Main">
-            {NAV.map(([to, label, icon]) => (
+            <span className="side-label">Menu</span>
+            {NAV.slice(0, 6).map(([to, label, icon]) => (
+              <NavLink key={to} to={to} end={to === '/app'}
+                className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
+                <Icon name={icon} size={19} />{label}
+              </NavLink>
+            ))}
+            <span className="side-label">Insights</span>
+            {NAV.slice(6).map(([to, label, icon]) => (
               <NavLink key={to} to={to} end={to === '/app'}
                 className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
                 <Icon name={icon} size={19} />{label}
@@ -44,7 +52,7 @@ export default function AppShell() {
           </nav>
           <div className="side-user">
             <div className="who">
-              <span className="avatar">{(user?.name ?? 'U').charAt(0).toUpperCase()}</span>
+              <span className="avatar">{(user?.name ?? 'U').split(' ').map((w) => w.charAt(0)).slice(0, 2).join('').toUpperCase()}</span>
               <span style={{ minWidth: 0 }}>
                 <span className="name" style={{ display: 'block' }}>{user?.name}</span>
                 <span className="email" style={{ display: 'block' }}>{user?.email}</span>

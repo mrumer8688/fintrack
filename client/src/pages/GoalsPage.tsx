@@ -130,7 +130,7 @@ export default function GoalsPage() {
 
   return (
     <>
-      <PageHead title="Goals" sub="Save for what matters, step by step."
+      <PageHead title="Savings Goals" sub="Save for what matters, step by step."
         action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />New Goal</button>} />
 
       {loading && !data ? <Skeleton rows={3} />
@@ -140,6 +140,13 @@ export default function GoalsPage() {
             body="Dream big or start small — an emergency fund, Umrah, a new laptop. Set a target and watch it grow."
             action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Create your first goal</button>} />
         ) : data ? (
+          <>
+          <div className="totals-strip">
+            <div className="card stat-card tone-mint" style={stagger(0)}><div className="stat-label">Total saved</div><div className="stat-value pos">{fmt(data.goals.reduce((s, g) => s + g.saved, 0))}</div></div>
+            <div className="card stat-card tone-amber" style={stagger(1)}><div className="stat-label">Total target</div><div className="stat-value">{fmt(data.goals.reduce((s, g) => s + g.target, 0))}</div></div>
+            <div className="card stat-card" style={stagger(2)}><div className="stat-label">Active goals</div><div className="stat-value">{data.goals.filter((g) => g.percent < 100).length}</div></div>
+            <div className="card stat-card tone-mint" style={stagger(3)}><div className="stat-label">Completed</div><div className="stat-value pos">{data.goals.filter((g) => g.percent >= 100).length}</div></div>
+          </div>
           <div className="grid cols-2">
             {data.goals.map((g, i) => {
               const done = g.percent >= 100;
@@ -153,7 +160,7 @@ export default function GoalsPage() {
                     </Ring>
                     <div style={{ flex: 1, minWidth: 200, width: '100%' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
-                        <h3 style={{ fontSize: 21 }}>{g.name}</h3>
+                        <h3 style={{ fontSize: 21 }}>{g.name}</h3><span className="goal-big-pct" style={{ color: done ? '#0ca678' : '#e85d04' }}>{Math.round(g.percent)}%</span>
                         {done ? <span className="badge green">Goal reached</span>
                           : dLeft !== null ? <span className={`badge ${dLeft < 0 ? 'red' : dLeft <= 30 ? 'amber' : 'grey'}`}>{dLeft < 0 ? 'Past deadline' : `${dLeft} days left`}</span> : null}
                       </div>
@@ -164,8 +171,8 @@ export default function GoalsPage() {
                       </p>
                       <Progress percent={g.percent} color={g.color} />
                       <div style={{ display: 'flex', gap: 8, marginTop: 15, flexWrap: 'wrap' }}>
-                        <button className="btn primary small" onClick={() => setContributing(g)}><Icon name="plus" size={14} />Add money</button>
-                        <button className="btn ghost small" onClick={() => setEditing(g)}><Icon name="edit" size={14} />Edit</button>
+                        <button className="btn primary small" onClick={() => setContributing(g)}><Icon name="plus" size={14} />Add Money</button>
+                        <button className="btn ghost small" onClick={() => setEditing(g)}>View Plan</button>
                         <button className="btn ghost small" onClick={() => setDeleting(g)}><Icon name="trash" size={14} />Delete</button>
                       </div>
                     </div>
@@ -174,6 +181,7 @@ export default function GoalsPage() {
               );
             })}
           </div>
+          </>
         ) : null}
 
       {adding && <GoalForm onClose={() => setAdding(false)} onSaved={() => void reload()} />}

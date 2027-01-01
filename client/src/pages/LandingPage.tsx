@@ -7,13 +7,13 @@ import { Donut, Heatmap, LogoMark, AuroraParticles, Progress, Ring, RingCentreVa
 import '../styles/auth.css';
 
 const FEATURES = [
-  ['wallet', 'icon-orange', 'Accounts & wallets', 'Cash, bank and mobile wallets like EasyPaisa or JazzCash — every balance in one place, with easy transfers between them.'],
-  ['activity', 'icon-sky', 'Income & expenses', 'Record money in and out in seconds, with categories, notes and search. Your totals update instantly.'],
-  ['budget', 'icon-amber', 'Smart budgets', 'Set an overall monthly limit or per-category budgets, and see exactly how much is left before you overspend.'],
+  ['chart', 'icon-orange', 'Dashboard Analytics', 'Balance, income, expenses and savings at a glance — charts, category donut, budget progress, goals and upcoming bills on one rich dashboard that updates with every transaction.'],
+  ['wallet', 'icon-charcoal', 'Accounts & wallets', 'Cash, bank and mobile wallets like EasyPaisa or JazzCash — every balance in one place, with easy transfers between them.'],
+  ['activity', 'icon-mint', 'Income & expenses', 'Record money in and out in seconds, with categories, notes and search. Your totals update instantly.'],
+  ['budget', 'icon-rose', 'Smart budgets', 'Set an overall monthly limit or per-category budgets, and see exactly how much is left before you overspend.'],
   ['target', 'icon-mint', 'Savings goals', 'Umrah, an emergency fund, a new laptop — set a target, add money step by step and watch the ring fill up.'],
-  ['bill', 'icon-rose', 'Bills & reminders', 'Electricity, internet, rent — track due dates, pay from an account and never miss a deadline again.'],
+  ['bill', 'icon-amber', 'Bills & reminders', 'Electricity, internet, rent — track due dates, pay from an account and never miss a deadline again.'],
   ['spark', 'icon-orange', 'Insights & health score', 'A health score out of 100, a spending heatmap and smart insights that show exactly where your money goes.'],
-  ['chart', 'icon-violet', 'Reports & export', 'Income vs expenses, category breakdowns, savings trends and one-tap CSV export for Excel or Sheets.'],
 ] as const;
 
 const FAQS = [
@@ -29,6 +29,7 @@ export default function LandingPage() {
   const { user } = useAuth();
   const [openFaq, setOpenFaq] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeLink, setActiveLink] = useState('features');
   const [scrollPct, setScrollPct] = useState(0);
   useEffect(() => {
     const onScroll = () => {
@@ -52,17 +53,16 @@ export default function LandingPage() {
           <span className="lp-scroll-line" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
           <Link to="/" className="logo"><LogoMark />Fin<span>Track</span></Link>
           <nav className="lp-links" aria-label="Landing">
-            <a href="#features">Features</a>
-            <a href="#insights">Insights</a>
-            <a href="#how">How it works</a>
-            <a href="#faq">FAQ</a>
+            {[['features', 'Features'], ['insights', 'Insights'], ['how', 'How it works'], ['faq', 'FAQ']].map(([id, label]) => (
+              <a key={id} href={`#${id}`} className={activeLink === id ? 'active' : ''} onClick={() => setActiveLink(id)}>{label}</a>
+            ))}
           </nav>
           {user ? (
             <Link to="/app" className="btn primary shine" style={{ marginLeft: 'auto' }}>Open Dashboard</Link>
           ) : (
             <>
-              <Link to="/login" className="lp-login" style={{ marginLeft: 'auto' }}>Log In</Link>
-              <Link to="/signup" className="btn primary shine">Get Started</Link>
+              <Link to="/login" className="lp-login" style={{ marginLeft: 'auto' }}>Login</Link>
+              <Link to="/signup" className="btn primary shine">Get Started <span aria-hidden="true">→</span></Link>
             </>
           )}
           <button type="button" className={`lp-burger ${menuOpen ? 'open' : ''}`}
@@ -80,7 +80,7 @@ export default function LandingPage() {
             {user
               ? <Link to="/app" className="btn primary">Open Dashboard</Link>
               : (<>
-                  <Link to="/login">Log In</Link>
+                  <Link to="/login">Login</Link>
                   <Link to="/signup" className="btn primary">Get Started</Link>
                 </>)}
           </nav>
@@ -92,48 +92,59 @@ export default function LandingPage() {
         <div className="lp-rings" aria-hidden="true" />
         <div className="lp-hero-inner">
           <div>
-            <span className="lp-eyebrow"><Icon name="spark" size={14} />Smart personal finance</span>
+            <span className="lp-eyebrow"><i className="live-dot" />Smart Personal Finance Platform</span>
             <h1>Don&apos;t just track money.<br /><em>Understand it.</em></h1>
             <p className="lp-sub">
               Income, expenses, budgets and savings — all in one place, clear and simple.
-              A financial health score, spending heatmap and smart insights show you exactly where your money goes.
+              See not just where your money goes, but <b>why</b> — with a health score, spending heatmap and smart insights.
             </p>
             <div className="lp-cta-row">
-              <Link to={user ? '/app' : '/signup'} className="btn primary">Get Started Free</Link>
-              <a href="#features" className="btn light">See how it works</a>
+              <Link to={user ? '/app' : '/signup'} className="btn primary shine">Get Started Free <span aria-hidden="true">→</span></Link>
+              <a href="#insights" className="btn glass-dark">See Smart Insights</a>
             </div>
-            <div className="lp-chips auth-chips" style={{ marginTop: 28 }}>
-              <span className="stat-chip chip-saved">Saved <b>Rs 58,580</b></span>
-              <span className="stat-chip chip-budget">Budget <b>72% used</b></span>
-              <span className="stat-chip chip-score">Health Score <b>82/100</b></span>
+            <ul className="lp-checks">
+              {['Built for PKR', 'Budgets with alerts', 'AI Copilot', 'Health Score'].map((c) => (
+                <li key={c}><span className="check-dot"><Icon name="check" size={12} /></span>{c}</li>
+              ))}
+            </ul>
+            <div className="lp-wallet-chips">
+              {[['Bank', '#faa307'], ['Cash', '#2fbf9b'], ['JazzCash', '#ef476f'], ['EasyPaisa', '#12b886']].map(([name, dot]) => (
+                <span key={name} className="wallet-chip"><i style={{ background: dot }} />{name}</span>
+              ))}
             </div>
           </div>
 
           <div className="lp-preview" aria-label="Dashboard preview">
             <div className="lp-preview-head">
-              <b>Your dashboard</b>
-              <span className="badge orange">Preview data</span>
+              <span><b>Dashboard</b><small>January 2027 · Overview</small></span>
+              <span className="badge orange">● PREVIEW DATA</span>
             </div>
             <div className="lp-balance">
-              <div className="k">Total Balance</div>
+              <div className="lp-balance-top"><div className="k">Total Balance</div><span className="trend-chip">↑ 12.4% this month</span></div>
               <div className="v">Rs 248,650</div>
-              <div style={{ color: '#e8e2d9', fontSize: 13 }}>Across 4 accounts · January 2027</div>
+              <div className="lp-balance-subs">
+                <span><small>Income</small><b>↑ Rs 145,000</b></span>
+                <span><small>Expenses</small><b>↓ Rs 86,420</b></span>
+                <span><small>Saved</small><b>Rs 58,580</b></span>
+              </div>
             </div>
             <div className="lp-wallets">
               {[
-                ['Bank', 'Rs 152,300', 'linear-gradient(135deg,#23262d,#4a4f5a)'],
-                ['Cash', 'Rs 18,450', 'linear-gradient(135deg,#0ca678,#2fbf9b)'],
-                ['JazzCash', 'Rs 42,900', 'linear-gradient(135deg,#e8590c,#f76707)'],
-                ['EasyPaisa', 'Rs 35,000', 'linear-gradient(135deg,#087f5b,#12b886)'],
-              ].map(([name, amount, bg]) => (
-                <div key={name} className="lp-wallet" style={{ background: bg }}>
-                  <span>{name}</span><b>{amount}</b>
+                ['Bank', 'Rs 152,300', '#23262d', 'wallet', '+8.2%'],
+                ['Cash', 'Rs 18,450', '#0ca678', 'wallet', '+3.1%'],
+                ['JazzCash', 'Rs 42,900', '#e64980', 'phone', '+5.6%'],
+                ['EasyPaisa', 'Rs 35,000', '#087f5b', 'phone', '+4.4%'],
+              ].map(([name, amount, bg, icon, trend]) => (
+                <div key={name} className="lp-wallet">
+                  <span className="lp-wallet-icon" style={{ background: bg }}><Icon name={icon} size={15} /></span>
+                  <span className="lp-wallet-name">{name}</span><b>{amount}</b>
+                  <small className="lp-wallet-trend">{trend}</small>
                 </div>
               ))}
             </div>
             <div className="lp-preview-cols">
               <div>
-                <div className="k lp-col-k">Income vs expenses</div>
+                <div className="k lp-col-k">Income vs expenses</div><div className="lp-chart-legend"><span><i style={{ background: '#0ca678' }} />Income</span><span><i style={{ background: '#e85d04' }} />Expenses</span></div>
                 <div className="lp-bars" aria-hidden="true">
                   {[['Aug', 62, 48], ['Sep', 70, 55], ['Oct', 66, 60], ['Nov', 82, 58], ['Dec', 90, 72], ['Jan', 100, 64]].map(([m, inc, exp], i) => (
                     <span key={m as string} className="lp-bar-group">
@@ -150,14 +161,14 @@ export default function LandingPage() {
                 <div className="k lp-col-k">Spending by category</div>
                 <Donut size={128} segments={[
                   { label: 'Food', value: 34, color: '#e85d04' },
-                  { label: 'Bills', value: 26, color: '#faa307' },
-                  { label: 'Shopping', value: 22, color: '#7048e8' },
+                  { label: 'Bills', value: 26, color: '#0ca678' },
+                  { label: 'Shopping', value: 22, color: '#33373f' },
                   { label: 'Transport', value: 18, color: '#12b886' },
-                ]} centre={<RingCentreValue label="Spent" value="Rs 86k" title="Rs 86,420" size={128} stroke={24} maxFont={21} />} />
+                ]} centre={<><span className="big" title="Rs 86,420" style={{ fontSize: 21 }}>Rs 86k</span><span className="small">spent</span></>} />
                 <div className="lp-donut-legend">
                   <span><i style={{ background: '#e85d04' }} />Food 34%</span>
-                  <span><i style={{ background: '#faa307' }} />Bills 26%</span>
-                  <span><i style={{ background: '#7048e8' }} />Shopping 22%</span>
+                  <span><i style={{ background: '#0ca678' }} />Bills 26%</span>
+                  <span><i style={{ background: '#33373f' }} />Shopping 22%</span>
                   <span><i style={{ background: '#12b886' }} />Transport 18%</span>
                 </div>
               </div>
@@ -169,29 +180,34 @@ export default function LandingPage() {
             <p className="muted-text" style={{ margin: '14px 0 0', fontSize: 12.5 }}>
               Example numbers for Preview only — your account starts at zero with your real money.
             </p>
+            <div className="lp-float-card lp-float-goal" aria-hidden="true">
+              <span>Umrah Goal</span><b>68% saved</b>
+              <Progress percent={68} color="#0ca678" />
+            </div>
+            <div className="lp-float-card lp-float-alert" aria-hidden="true">
+              <span>Budget Alert</span><b>Food at 72% this month</b>
+            </div>
           </div>
-        </div>
-        <div className="lp-float-card lp-float-goal" aria-hidden="true">
-          <span>Umrah Goal</span><b>68% saved</b>
-          <Progress percent={68} color="#0ca678" />
-        </div>
-        <div className="lp-float-card lp-float-score" aria-hidden="true">
-          <span>Health Score</span><b>82/100</b>
         </div>
       </section>
 
       <section className="lp-section" id="features">
         <div className="lp-section-head">
-          <span className="lp-kicker">Everything in one place</span>
+          <span className="lp-kicker">EVERYTHING IN ONE PLACE</span>
           <h2>Built for real life, <em>not spreadsheets</em></h2>
           <p>Nine connected screens that share the same data — add a transaction once and your balance, budget, reports and health score all update.</p>
         </div>
         <div className="grid cols-3">
           {FEATURES.map(([icon, cls, title, body], i) => (
-            <div key={title} className="card feature-card" style={stagger(i)}>
+            <div key={title} className={`card feature-card ${i === 0 ? 'feature-wide span-2' : ''}`} style={stagger(i)}>
               <div className={`stat-icon ${cls}`}><Icon name={icon} size={24} /></div>
               <h3>{title}</h3>
               <p>{body}</p>
+              {i === 0 && (
+                <div className="feature-tags">
+                  {['Live balance', 'Category donut', 'Budget progress', 'Upcoming bills'].map((tag) => <span key={tag}>{tag}</span>)}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -217,7 +233,12 @@ export default function LandingPage() {
                   <span className="small">out of 100</span>
                 </Ring>
               </div>
-              <p className="muted-text" style={{ marginBottom: 0 }}>Savings rate, budget control, bills on time and impulse spending — explained in plain words.</p>
+              <div className="health-legend">
+                <span><i style={{ background: '#2fbf9b' }} />Savings rate · Strong</span>
+                <span><i style={{ background: '#faa307' }} />Budget control · Good</span>
+                <span><i style={{ background: '#12b886' }} />Bills on time · Excellent</span>
+                <span><i style={{ background: '#e64980' }} />Impulse spending · Watch</span>
+              </div>
             </div>
             <div className="card span-2" style={stagger(1)}>
               <div className="card-head">
@@ -269,9 +290,9 @@ export default function LandingPage() {
         </div>
         <div className="grid cols-3">
           {[
-            ['1', 'Create your account', 'Sign up with your name, email and currency. It takes less than a minute.'],
-            ['2', 'Add accounts & transactions', 'Add cash, bank or mobile wallet, then record income and expenses as they happen.'],
-            ['3', 'Budget, save & improve', 'Set budgets and goals, pay bills on time, and watch your health score climb.'],
+            ['01', 'Create your account', 'Sign up with your name, email and currency. It takes less than a minute.'],
+            ['02', 'Add accounts & transactions', 'Add cash, bank or mobile wallet, then record income and expenses as they happen.'],
+            ['03', 'Budget, save & improve', 'Set budgets and goals, pay bills on time, and watch your health score climb.'],
           ].map(([n, title, body], i) => (
             <div key={n} className="card step-card" style={stagger(i)}>
               <div className="step-num">{n}</div>
@@ -300,11 +321,11 @@ export default function LandingPage() {
       </section>
 
       <div className="lp-cta-wrap">
-        <section className="lp-cta">
+        <section className="lp-cta"><div className="lp-cta-rings" aria-hidden="true" />
           <h2>Your money, <em>finally clear.</em></h2>
           <p>Join FinTrack today and turn confusion into confidence — one transaction, one budget, one goal at a time.</p>
-          <Link to={user ? '/app' : '/signup'} className="btn primary" style={{ padding: '16px 34px', fontSize: 16, borderRadius: 15 }}>
-            Get Started Free
+          <Link to={user ? '/app' : '/signup'} className="btn primary shine" style={{ padding: '16px 34px', fontSize: 16, borderRadius: 15 }}>
+            Get Started Free <span aria-hidden="true">→</span>
           </Link>
         </section>
       </div>
@@ -340,7 +361,7 @@ export default function LandingPage() {
         </div>
         <div className="lp-footer-bottom">
           <span>© {new Date().getFullYear()} FinTrack. Made for smarter everyday money.</span>
-          <span>Preview numbers on this page are examples only.</span>
+          <span>Preview — figures on this page are sample figures.</span>
         </div>
       </footer>
     </div>

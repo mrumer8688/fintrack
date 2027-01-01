@@ -10,7 +10,7 @@ import AddTransactionModal from '../components/AddTransactionModal';
 import BankCard from '../components/BankCard';
 import TxRow, { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
-import { Donut, EmptyState, ErrorState, Heatmap, PageHead, Progress, Ring, RingCentreValue, Skeleton, stagger, useToast } from '../components/ui';
+import { CountUp, Donut, EmptyState, ErrorState, Heatmap, PageHead, Progress, Ring, RingCentreValue, Skeleton, stagger, useToast } from '../components/ui';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -57,12 +57,40 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid cols-4" style={{ marginBottom: 18 }}>
-        <div className="card balance-card" style={{ ...stagger(0), gridColumn: 'span 1' }}>
+      <div className="grid main-side" style={{ marginBottom: 18 }}>
+        <div className="card balance-card" style={{ ...stagger(0) }}>
           <div className="label">Total Balance</div>
-          <div className="amount">{fmt(data.totalBalance)}</div>
-          <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'}</div>
+          <div className="amount"><CountUp value={data.totalBalance} fmt={fmt} /></div>
+          <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'} · this month income {fmt(month.income)}</div>
         </div>
+          <section className="card dark-panel health-panel" style={{ ...stagger(1), textAlign: 'center' }}>
+            <div className="card-head" style={{ textAlign: 'left' }}>
+              <div><h3>Financial Health Score</h3><p>Your overall score</p></div>
+              <Link className="view-link" to="/app/insights">Insights →</Link>
+            </div>
+            {health.score === null ? (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <Ring percent={0} color="#faa307"><span className="big">—</span><span className="small">No score yet</span></Ring>
+                </div>
+                <p className="muted-text" style={{ marginTop: 14 }}>{health.label || 'Add a few transactions and your health score will appear here.'}</p>
+              </>
+            ) : (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <Ring percent={health.score} color={health.score >= 70 ? '#0ca678' : health.score >= 45 ? '#faa307' : '#e64980'}>
+                    <span className="big">{Math.round(health.score)}</span><span className="small">out of 100</span>
+                  </Ring>
+                </div>
+                <p style={{ fontWeight: 800, margin: '14px 0 2px' }}>{health.label}</p>
+                <p className="muted-text" style={{ margin: 0 }}>See what is helping or hurting your score in Insights.</p>
+              </>
+            )}
+          </section>
+
+      </div>
+
+      <div className="grid cols-3" style={{ marginBottom: 18 }}>
         {[
           { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', tone: 'tone-mint', sub: 'This month' },
           { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', tone: 'tone-rose', sub: 'This month' },
@@ -77,7 +105,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-
       {data.accounts.length > 0 && (
         <div className="grid cols-4" style={{ marginBottom: 18 }}>
           {data.accounts.slice(0, 4).map((a, i) => (
@@ -88,9 +115,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid main-side">
-        <div className="stack">
-
+      <div className="grid cols-2" style={{ marginBottom: 18, alignItems: 'start' }}>
           <section className="card" style={stagger(2)}>
             <div className="card-head">
               <div><h3>Income vs expenses</h3><p>Last 6 months</p></div>
@@ -121,20 +146,6 @@ export default function DashboardPage() {
 
           <section className="card" style={stagger(3)}>
             <div className="card-head">
-              <div><h3>Recent transactions</h3><p>Your latest activity</p></div>
-              <Link className="view-link" to="/app/transactions">View all →</Link>
-            </div>
-            {data.recentTransactions.length === 0 ? (
-              <p className="muted-text">No transactions yet. Tap “Add Transaction” to record your first income or expense.</p>
-            ) : (
-              <div className="tx-list">
-                {data.recentTransactions.map((tx) => <TxRow key={tx.id} tx={tx} currency={currency} />)}
-              </div>
-            )}
-          </section>
-
-          <section className="card" style={stagger(3)}>
-            <div className="card-head">
               <div><h3>Where your money goes</h3><p>Spending by category this month</p></div>
               <Link className="view-link" to="/app/reports">Reports →</Link>
             </div>
@@ -157,54 +168,12 @@ export default function DashboardPage() {
             )}
           </section>
 
-          <section className="card" style={stagger(4)}>
-            <div className="card-head">
-              <div><h3>Goals</h3><p>Saving for what matters</p></div>
-              <Link className="view-link" to="/app/goals">All goals →</Link>
-            </div>
-            {data.goals.length === 0 ? (
-              <p className="muted-text">No goals yet. <Link className="auth-link" to="/app/goals">Create your first goal</Link> — an emergency fund is a great start.</p>
-            ) : data.goals.slice(0, 3).map((g) => (
-              <div key={g.id} style={{ padding: '10px 0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
-                  <b>{g.name}</b>
-                  <span className="muted-text">{fmt(g.saved)} of {fmt(g.target)} · {Math.round(g.percent)}%</span>
-                </div>
-                <Progress percent={g.percent} color={g.color} />
-              </div>
-            ))}
-          </section>
-        </div>
+      </div>
 
-        <div className="stack">
-          <section className="card" style={{ ...stagger(2), textAlign: 'center' }}>
-            <div className="card-head" style={{ textAlign: 'left' }}>
-              <div><h3>Financial health</h3><p>Your overall score</p></div>
-              <Link className="view-link" to="/app/insights">Insights →</Link>
-            </div>
-            {health.score === null ? (
-              <>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <Ring percent={0} color="#faa307"><span className="big">—</span><span className="small">No score yet</span></Ring>
-                </div>
-                <p className="muted-text" style={{ marginTop: 14 }}>{health.label || 'Add a few transactions and your health score will appear here.'}</p>
-              </>
-            ) : (
-              <>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <Ring percent={health.score} color={health.score >= 70 ? '#0ca678' : health.score >= 45 ? '#faa307' : '#e64980'}>
-                    <span className="big">{Math.round(health.score)}</span><span className="small">out of 100</span>
-                  </Ring>
-                </div>
-                <p style={{ fontWeight: 800, margin: '14px 0 2px' }}>{health.label}</p>
-                <p className="muted-text" style={{ margin: 0 }}>See what is helping or hurting your score in Insights.</p>
-              </>
-            )}
-          </section>
-
+      <div className="grid cols-3" style={{ marginBottom: 18, alignItems: 'start' }}>
           <section className="card" style={stagger(3)}>
             <div className="card-head">
-              <div><h3>Monthly budget</h3><p>Overall spending limit</p></div>
+              <div><h3>Monthly Budget</h3><p>Overall spending limit</p></div>
               <Link className="view-link" to="/app/budgets">Budgets →</Link>
             </div>
             {data.budget ? (
@@ -226,7 +195,24 @@ export default function DashboardPage() {
 
           <section className="card" style={stagger(4)}>
             <div className="card-head">
-              <div><h3>Upcoming bills</h3><p>Due soon — do not miss them</p></div>
+              <div><h3>Savings Goals</h3><p>Saving for what matters</p></div>
+              <Link className="view-link" to="/app/goals">All goals →</Link>
+            </div>
+            {data.goals.length === 0 ? (
+              <p className="muted-text">No goals yet. <Link className="auth-link" to="/app/goals">Create your first goal</Link> — an emergency fund is a great start.</p>
+            ) : data.goals.slice(0, 3).map((g) => (
+              <div key={g.id} style={{ padding: '10px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+                  <b>{g.name}</b>
+                  <span className="muted-text">{fmt(g.saved)} of {fmt(g.target)} · {Math.round(g.percent)}%</span>
+                </div>
+                <Progress percent={g.percent} color={g.color} />
+              </div>
+            ))}
+          </section>
+          <section className="card" style={stagger(4)}>
+            <div className="card-head">
+              <div><h3>Upcoming Bills</h3><p>Due soon — do not miss them</p></div>
               <Link className="view-link" to="/app/bills">All bills →</Link>
             </div>
             {data.upcomingBills.length === 0 ? (
@@ -252,6 +238,29 @@ export default function DashboardPage() {
             })}
           </section>
 
+      </div>
+
+      <div className="grid main-side">
+        <div className="stack">
+          <section className="card" style={stagger(3)}>
+            <div className="card-head">
+              <div><h3>Recent Transactions</h3><p>Your latest activity</p></div>
+              <Link className="view-link" to="/app/transactions">View all →</Link>
+            </div>
+            <div className="filter-pills" style={{ marginBottom: 8 }}>
+              <Link className="filter-pill active" to="/app/transactions">All</Link>
+              <Link className="filter-pill" to="/app/transactions">Income</Link>
+              <Link className="filter-pill" to="/app/transactions">Expenses</Link>
+            </div>
+            {data.recentTransactions.length === 0 ? (
+              <p className="muted-text">No transactions yet. Tap “Add Transaction” to record your first income or expense.</p>
+            ) : (
+              <div className="tx-list">
+                {data.recentTransactions.map((tx) => <TxRow key={tx.id} tx={tx} currency={currency} />)}
+              </div>
+            )}
+          </section>
+
           <section className="card" style={stagger(5)}>
             <div className="card-head">
               <div><h3>Your accounts</h3><p>Balances right now</p></div>
@@ -273,6 +282,8 @@ export default function DashboardPage() {
             ))}
           </section>
 
+        </div>
+        <div className="stack">
           <section className="card" style={stagger(6)}>
             <div className="card-head">
               <div><h3>Spending heatmap</h3><p>Your last 84 days</p></div>
@@ -284,9 +295,9 @@ export default function DashboardPage() {
           </section>
 
           {insights && insights.insights.length > 0 && (
-            <section className="card insight-strip" style={stagger(7)}>
+            <section className="card dark-panel insight-strip" style={stagger(7)}>
               <div className="card-head">
-                <div><h3>Smart insight</h3><p>From your real activity</p></div>
+                <div><h3>Smart Insight</h3><p>From your real activity</p></div>
                 <span className="badge orange">Insight</span>
               </div>
               <b>{insights.insights[0].title}</b>
@@ -299,4 +310,3 @@ export default function DashboardPage() {
     </>
   );
 }
-

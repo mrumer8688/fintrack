@@ -58,7 +58,7 @@ export default function SettingsPage() {
   if (!settings) {
     return (
       <>
-        <PageHead title="Settings" sub="Profile, currency, theme and notifications." />
+        <PageHead title="Your Settings" sub="Profile, currency, theme and notifications." />
         {loadError
           ? <ErrorState message={loadError} onRetry={() => { setLoadError(''); void reload(); }} />
           : <Skeleton rows={3} />}
@@ -69,7 +69,7 @@ export default function SettingsPage() {
   const n = settings.notifications;
   return (
     <>
-      <PageHead title="Settings" sub="Profile, currency, theme and notifications." />
+      <PageHead title="Your Settings" sub="Profile, currency, theme and notifications." />
       <div className="grid cols-2" style={{ alignItems: 'start' }}>
         <div className="stack">
           <section className="card" style={stagger(0)}>

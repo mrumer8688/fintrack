@@ -37,17 +37,20 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHead title="Reports" sub="Understand your spending patterns over time."
+      <PageHead title="Your Reports" sub="Understand your spending patterns over time."
         action={(
           <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select value={months} onChange={(e) => setMonths(Number(e.target.value))} aria-label="Time range"
-              style={{ padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontFamily: 'var(--font-body)', fontWeight: 700 }}>
-              <option value={3}>Last 3 months</option>
-              <option value={6}>Last 6 months</option>
-              <option value={12}>Last 12 months</option>
-            </select>
-            <button className="btn primary" disabled={exporting} onClick={() => void exportCsv()}>
+            <span className="filter-pills" role="tablist" aria-label="Time range">
+              {[[1, 'This Month'], [3, '3 Months'], [6, '6 Months'], [12, '12 Months']].map(([v, label]) => (
+                <button key={v} type="button" className={`filter-pill ${months === v ? 'active' : ''}`}
+                  onClick={() => setMonths(Number(v))}>{label}</button>
+              ))}
+            </span>
+            <button className="btn ghost" disabled={exporting} onClick={() => void exportCsv()}>
               <Icon name="download" size={16} />{exporting ? 'Preparing…' : 'Export CSV'}
+            </button>
+            <button className="btn primary" onClick={() => window.print()}>
+              <Icon name="download" size={16} />Export PDF
             </button>
           </span>
         )} />
@@ -109,9 +112,11 @@ export default function ReportsPage() {
                       centre={<RingCentreValue label="Spent" value={moneyCompact(data.totals.expenses, currency)} title={fmt(data.totals.expenses)} />} />
                     <div className="legend">
                       {data.categories.slice(0, 7).map((c) => (
-                        <div key={c.category} className="legend-row">
+                        <div key={c.category} className="legend-row legend-bar-row">
                           <i style={{ background: catColor(c.category) }} />
-                          <span className="grow">{c.category}</span>
+                          <span className="grow">{c.category}
+                            <span className="legend-bar"><i style={{ width: `${Math.min(100, c.percent)}%`, background: catColor(c.category) }} /></span>
+                          </span>
                           <span className="muted-text">{Math.round(c.percent)}%</span>
                           <b>{fmt(c.amount)}</b>
                         </div>

@@ -10,9 +10,9 @@ import { ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHead, Progress
 interface BudgetsResponse { budgets: Budget[]; overall: Budget | null; }
 
 function statusBadge(b: Budget) {
-  if (b.percent >= 100) return <span className="badge red">Over budget</span>;
-  if (b.percent >= 80) return <span className="badge amber">Almost there</span>;
-  return <span className="badge green">On track</span>;
+  if (b.percent >= 100) return <span className="badge red">Over</span>;
+  if (b.percent >= 80) return <span className="badge amber">Warning</span>;
+  return <span className="badge green">Safe</span>;
 }
 function barColor(b: Budget) {
   if (b.percent >= 100) return 'linear-gradient(90deg,#d6336c,#e64980)';
@@ -113,7 +113,7 @@ export default function BudgetsPage() {
 
   return (
     <>
-      <PageHead title="Budgets" sub="Set limits, stay in control every month."
+      <PageHead title="Smart Budgets" sub="Set limits, stay in control every month."
         action={<button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />New Budget</button>} />
 
       {loading && !data ? <Skeleton rows={3} />
@@ -146,6 +146,18 @@ export default function BudgetsPage() {
                     </div>
                   </div>
                 </div>
+              </section>
+            )}
+            {data.budgets.some((b) => b.percent >= 80) && (
+              <section className="card dark-panel" style={{ ...stagger(1), marginBottom: 18 }}>
+                <div className="card-head"><div><h3>Budget Alerts</h3><p>Categories that need attention</p></div>
+                  <span className="badge amber">{data.budgets.filter((b) => b.percent >= 80).length} alert{data.budgets.filter((b) => b.percent >= 80).length === 1 ? '' : 's'}</span></div>
+                {data.budgets.filter((b) => b.percent >= 80).map((b) => (
+                  <div key={b.id} className="mini-row">
+                    <span><b>{b.category}</b> <span className="muted-text">· {Math.round(b.percent)}% of {fmt(b.limit)} used</span></span>
+                    {statusBadge(b)}
+                  </div>
+                ))}
               </section>
             )}
             {rest.length > 0 && (
