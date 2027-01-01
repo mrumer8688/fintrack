@@ -17,7 +17,7 @@ import settingsRoutes from './routes/settings';
 /** Builds the Express app without listening (so tests can mount it). */
 export function createApp() {
   const app = express();
-  app.use(cors({ origin: env.clientUrl }));
+  app.use(cors({ origin: env.clientOrigins }));
   app.use(express.json());
 
   app.get('/health', (_req, res) => {

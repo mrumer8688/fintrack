@@ -6,6 +6,11 @@ export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   mongodbUri: process.env.MONGODB_URI ?? '',
   clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
+  // CLIENT_URL may hold several comma-separated origins (local + Vercel).
+  clientOrigins: (process.env.CLIENT_URL ?? 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 };
 
 const DEV_FALLBACK_SECRET = 'fintrack-dev-only-secret-do-not-use-in-production';
