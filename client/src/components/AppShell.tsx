@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { SettingsProvider } from '../hooks/useSettings';
 import AddTransactionModal from './AddTransactionModal';
 import Icon from './icons';
+import { LogoMark } from './ui';
 
 const NAV = [
   ['/app', 'Dashboard', 'home'], ['/app/transactions', 'Transactions', 'activity'],
@@ -32,7 +33,7 @@ export default function AppShell() {
     <SettingsProvider>
       <div className="shell">
         <aside className="sidebar">
-          <Link to="/app" className="logo"><span className="logo-mark">F</span>Fin<span>Track</span></Link>
+          <Link to="/app" className="logo"><LogoMark />Fin<span>Track</span></Link>
           <nav className="side-nav" aria-label="Main">
             {NAV.map(([to, label, icon]) => (
               <NavLink key={to} to={to} end={to === '/app'}
@@ -55,12 +56,13 @@ export default function AppShell() {
 
         <div className="shell-main">
           <header className="topbar">
-            <Link to="/app" className="logo mobile-logo"><span className="logo-mark">F</span>Fin<span>Track</span></Link>
+            <Link to="/app" className="logo mobile-logo"><LogoMark />Fin<span>Track</span></Link>
             <form className="search-box" onSubmit={onSearch} role="search">
               <Icon name="search" size={18} />
               <input value={search} onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search transactions…" aria-label="Search transactions" />
             </form>
+            <span className="period-pill"><Icon name="calendar" size={15} />This Month</span>
             <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setAdding(true)}>
               <Icon name="plus" size={17} /><span className="add-btn-label">Add Transaction</span>
             </button>

@@ -116,11 +116,16 @@ export default function TransactionsPage() {
         ) : data ? (
           <>
             <section className="card" style={stagger(1)}>
-              <div className="tx-list">
-                {data.transactions.map((tx) => (
-                  <TxRow key={tx.id} tx={tx} currency={currency} onEdit={setEditing} onDelete={setDeleting} />
-                ))}
-              </div>
+              {groupByDay(data.transactions).map(([label, items]) => (
+                <div key={label} className="tx-group">
+                  <h4 className="tx-group-title">{label}</h4>
+                  <div className="tx-list">
+                    {items.map((tx) => (
+                      <TxRow key={tx.id} tx={tx} currency={currency} onEdit={setEditing} onDelete={setDeleting} />
+                    ))}
+                  </div>
+                </div>
+              ))}
             </section>
             {data.pages > 1 && (
               <div className="pagination">
@@ -141,4 +146,24 @@ export default function TransactionsPage() {
       )}
     </>
   );
+}
+
+/** Group transactions under Today / Yesterday / date headings, order kept. */
+function groupByDay(txs: Transaction[]): [string, Transaction[]][] {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const label = (iso: string) => {
+    const d = new Date(iso); const day = new Date(d); day.setHours(0, 0, 0, 0);
+    const diff = Math.round((today.getTime() - day.getTime()) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const groups: [string, Transaction[]][] = [];
+  for (const tx of txs) {
+    const l = label(tx.date);
+    const last = groups[groups.length - 1];
+    if (last && last[0] === l) last[1].push(tx);
+    else groups.push([l, [tx]]);
+  }
+  return groups;
 }

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ReactNode } from 'react';
 import '../styles/auth.css';
+import { LogoMark } from './ui';
 
 /** Approved full-background auth layout (landing + login design). */
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -8,7 +9,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <div className="auth-page">
       <header className="auth-top">
         <Link to="/" className="auth-logo">
-          Fin<span>Track</span>
+          <LogoMark />Fin<span>Track</span>
         </Link>
         <Link to="/" className="back-home">
           <span className="arrow">←</span>Back to home

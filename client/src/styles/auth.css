@@ -16,7 +16,7 @@
   display: flex; justify-content: space-between; align-items: center;
   gap: 16px; margin-bottom: 28px; position: relative; z-index: 2;
 }
-.auth-logo { font-family: var(--font-display); font-size: 24px; font-weight: 700; color: #fff; text-decoration: none; }
+.auth-logo { display:inline-flex; align-items:center; gap:10px; font-family: var(--font-display); font-size: 24px; font-weight: 700; color: #fff; text-decoration: none; }
 .auth-logo span { color: var(--amber); }
 .back-home {
   background: #fff7ea; color: #23262d; font-weight: 800; font-size: 14px;

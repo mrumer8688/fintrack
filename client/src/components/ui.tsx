@@ -215,3 +215,14 @@ export function Toggle({ checked, onChange, label, sub }: { checked: boolean; on
   );
 }
 export const stagger = (i: number) => ({ animationDelay: `${Math.min(i, 10) * 0.06}s` });
+
+/** Approved chart-bars logo mark. */
+export function LogoMark() {
+  return (
+    <span className="logo-mark" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round">
+        <path d="M5 20v-6M12 20V6M19 20v-9" />
+      </svg>
+    </span>
+  );
+}

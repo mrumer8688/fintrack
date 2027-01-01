@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { downloadCsv } from '../lib/api';
 import { CURRENCIES, Settings } from '../lib/types';
 import { useSettings } from '../hooks/useSettings';
@@ -8,7 +9,8 @@ import { ErrorState, Field, PageHead, Skeleton, Toggle, stagger, useToast } from
 
 export default function SettingsPage() {
   const { settings, update, reload } = useSettings();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('PKR');
@@ -137,6 +139,20 @@ export default function SettingsPage() {
               Your password is stored securely and never shown anywhere. Use a strong, unique password,
               and log out on shared devices. Forgot it? Use “Forgot password” on the login page to reset it by email.
             </p>
+          </section>
+
+          <section className="card danger-zone" style={stagger(4)}>
+            <div className="card-head">
+              <div><h3>Danger zone</h3><p>Leaving this device?</p></div>
+              <span className="badge red">Careful</span>
+            </div>
+            <p className="muted-text">
+              Log out here on shared or public devices so nobody else can open your FinTrack.
+              Your data stays safely saved in your account.
+            </p>
+            <button className="btn danger" onClick={() => { void logout().then(() => navigate('/')); }}>
+              <Icon name="logout" size={16} />Log Out
+            </button>
           </section>
         </div>
       </div>
