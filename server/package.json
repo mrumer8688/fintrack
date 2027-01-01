@@ -11,7 +11,8 @@
     "test:db": "tsx scripts/verifyDb.ts",
     "test:auth": "tsx scripts/verifyAuth.ts",
     "test:step4": "tsx scripts/verifyStep4.ts",
-    "test:features": "tsx scripts/verifyFeatures.ts"
+    "test:features": "tsx scripts/verifyFeatures.ts",
+    "test:copilot": "tsx scripts/verifyCopilot.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

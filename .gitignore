@@ -8,3 +8,4 @@ client/.env
 .DS_Store
 coverage/
 .tmp-mongo-verify/
+.tmp-mongo-*/

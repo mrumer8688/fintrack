@@ -174,8 +174,38 @@ plus `npm run test:auth` and `npm run test:db`; `cd client && npm run build`.
 3. ✅ Real authentication (signup / login / forgot + reset password)
 4. ✅ Real data for every screen (APIs + full landing page + all 9 app
    screens wired to real data; new users start at zero with empty states)
-5. Insights polish + real AI Copilot (health score, heatmap and reports
-   already run on real data from Step 4; Copilot is a labelled Preview
-   chat until a server-side AI key is approved) + real reset email
+5. Insights polish + real AI Copilot (done — see below; activates when
+   `GEMINI_API_KEY` is set on the server) + real reset email (pending)
 6. Go live: GitHub + Vercel (frontend) + Render (API) — only with approval
 7. Portfolio entry + case study — only with approval
+
+## AI Copilot (real, Google Gemini)
+
+The Insights screen has a real AI Copilot chat. `POST /api/copilot`
+(authenticated, user-scoped, rate-limited) builds a compact summary of
+the signed-in user's own data — this/last month income and expenses by
+category, budgets, goals, unpaid bills, account balances, health score,
+top merchants and savings rate — and sends it with the question to
+Google Gemini. The model is instructed to answer only from that summary,
+in English, with no invented numbers. The landing page chat stays a
+labelled Preview with sample numbers.
+
+The API key is **server-only**: it is read from the `GEMINI_API_KEY`
+environment variable and never reaches the browser, the repo, or chat.
+Without a key the API returns `503 { code: "AI_NOT_CONFIGURED" }` and
+the UI shows an honest setup-needed message — answers are never faked.
+
+To switch it on (free, no card):
+
+1. Go to Google AI Studio (https://aistudio.google.com), sign in, choose
+   **Get API key → Create API key**, and copy the key. Keep it private.
+2. Locally: put `GEMINI_API_KEY=<key>` in `server/.env`.
+   Live: in the Vercel project, open **Settings → Environment Variables**,
+   add `GEMINI_API_KEY` with the key as the value, then redeploy.
+3. Optional: set `GEMINI_MODEL` to override the default model
+   (`gemini-2.5-flash`, free tier).
+
+Verify locally without a real key: `cd server && npm run test:copilot`
+runs the endpoint against in-memory MongoDB and a local mock Gemini
+server (auth, validation, missing-key 503, grounded payload, provider
+success/error, two-user isolation).

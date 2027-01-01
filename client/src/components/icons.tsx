@@ -32,6 +32,7 @@ const P: Record<string, string> = {
   book: 'M5 4h13v16H5zM5 4v16M9 8h6',
   gift: 'M4 11h16v10H4zM12 11v10M4 7h16v4H4zM12 7a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 7a3 3 0 1 0-3-3c0 2 3 3 3 3z',
   flame: 'M12 3c1 4-4 5.5-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.5 7 13 4.5 12 3z',
+  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
 };
 export default function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (

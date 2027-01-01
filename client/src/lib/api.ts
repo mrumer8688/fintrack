@@ -31,6 +31,7 @@ export async function downloadCsv(path = '/reports/export.csv', filename = 'fint
 export interface ApiError extends Error {
   status: number;
   fields?: Record<string, string>;
+  code?: string;
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -50,11 +51,12 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     err.status = 0;
     throw err;
   }
-  const data = (await res.json().catch(() => ({}))) as { message?: string; fields?: Record<string, string> };
+  const data = (await res.json().catch(() => ({}))) as { message?: string; fields?: Record<string, string>; code?: string };
   if (!res.ok) {
     const err = new Error(data.message ?? 'Something went wrong. Please try again.') as ApiError;
     err.status = res.status;
     err.fields = data.fields;
+    err.code = data.code;
     throw err;
   }
   return data as T;

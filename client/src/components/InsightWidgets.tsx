@@ -24,7 +24,7 @@ export function CopilotPreview({ currency = 'PKR' }: { currency?: string }) {
       </div>
       <p className="muted-text" style={{ marginBottom: 0 }}>
         <span className="badge orange">Preview</span>{' '}
-        Sample conversation with example numbers. The AI Copilot is coming soon — it is not reading your account yet.
+        Sample conversation with example numbers. Sign in and open Insights to ask the real AI Copilot about your own account.
       </p>
     </div>
   );

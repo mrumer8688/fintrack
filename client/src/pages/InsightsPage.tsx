@@ -1,7 +1,8 @@
 import type { InsightsData } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useSettings } from '../hooks/useSettings';
-import { CopilotPreview, WhatIf } from '../components/InsightWidgets';
+import { WhatIf } from '../components/InsightWidgets';
+import CopilotChat from '../components/CopilotChat';
 import Icon from '../components/icons';
 import { EmptyState, ErrorState, Heatmap, PageHead, Progress, Ring, Skeleton, stagger } from '../components/ui';
 
@@ -98,9 +99,9 @@ export default function InsightsPage() {
           <section className="card" style={stagger(3)}>
             <div className="card-head">
               <div><h3>AI Copilot</h3><p>Ask questions about your money</p></div>
-              <span className="badge orange">Preview</span>
+              <span className="badge orange">Your data</span>
             </div>
-            <CopilotPreview currency={currency} />
+            <CopilotChat />
           </section>
           <section className="card" style={stagger(4)}>
             <div className="card-head">

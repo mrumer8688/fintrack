@@ -14,6 +14,7 @@ import categoryRoutes from './routes/categories';
 import dashboardRoutes from './routes/dashboard';
 import settingsRoutes from './routes/settings';
 import featureRoutes from './routes/features';
+import copilotRoutes from './routes/copilot';
 
 /** Builds the Express app without listening (so tests can mount it). */
 export function createApp() {
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/categories', categoryRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/settings', settingsRoutes);
+  app.use('/api/copilot', copilotRoutes);
   app.use('/api', featureRoutes);
 
   app.use(notFound);
