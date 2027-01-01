@@ -118,3 +118,15 @@
   .auth-headline { font-size: 32px; }
   .auth-card { max-width: none; min-width: 0; }
 }
+
+/* Animated aurora background (approved login) */
+.auth-page::before, .auth-page::after { content:''; position:absolute; border-radius:50%; pointer-events:none; z-index:0; }
+.auth-page::before { width:600px; height:600px; right:-180px; top:-240px;
+  background: radial-gradient(circle, rgba(250,163,7,.9) 0%, rgba(244,140,6,.48) 40%, transparent 68%);
+  animation: mesh-drift 12s ease-in-out infinite; will-change: transform, opacity; }
+.auth-page::after { width:560px; height:560px; left:-200px; bottom:-260px;
+  background: radial-gradient(circle, rgba(232,93,4,.92) 0%, rgba(220,47,2,.45) 40%, transparent 68%);
+  animation: mesh-drift-rev 15s ease-in-out infinite; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-page::before, .auth-page::after { animation:none !important; }
+}

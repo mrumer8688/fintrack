@@ -226,3 +226,22 @@ export function LogoMark() {
     </span>
   );
 }
+
+/** Floating golden particles over animated aurora backgrounds. */
+export function AuroraParticles({ count = 14 }: { count?: number }) {
+  return (
+    <div className="aurora-particles" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => {
+        const size = 5 + ((i * 7) % 9);
+        return (
+          <i key={i} style={{
+            left: `${(i * 71) % 96 + 2}%`,
+            width: size, height: size,
+            animationDuration: `${7 + (i % 6) * 1.7}s`,
+            animationDelay: `${(i % 7) * 1.3}s`,
+          }} />
+        );
+      })}
+    </div>
+  );
+}

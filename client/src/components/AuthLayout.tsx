@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ReactNode } from 'react';
 import '../styles/auth.css';
-import { LogoMark } from './ui';
+import { AuroraParticles, LogoMark } from './ui';
 
 /** Approved full-background auth layout (landing + login design). */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth-page">
+      <AuroraParticles />
       <header className="auth-top">
         <Link to="/" className="auth-logo">
           <LogoMark />Fin<span>Track</span>

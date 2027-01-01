@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { CopilotPreview, WhatIf } from '../components/InsightWidgets';
 import Icon from '../components/icons';
-import { Donut, Heatmap, LogoMark, Progress, Ring, RingCentreValue, stagger } from '../components/ui';
+import { Donut, Heatmap, LogoMark, AuroraParticles, Progress, Ring, RingCentreValue, stagger } from '../components/ui';
 import '../styles/auth.css';
 
 const FEATURES = [
@@ -88,6 +88,8 @@ export default function LandingPage() {
       </div>
 
       <section className="lp-hero">
+        <AuroraParticles />
+        <div className="lp-rings" aria-hidden="true" />
         <div className="lp-hero-inner">
           <div>
             <span className="lp-eyebrow"><Icon name="spark" size={14} />Smart personal finance</span>
@@ -196,6 +198,7 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-dark" id="insights">
+        <AuroraParticles count={10} />
         <div className="lp-section">
           <div className="lp-section-head">
             <span className="lp-kicker" style={{ color: '#faa307' }}>Insights</span>
