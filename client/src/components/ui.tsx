@@ -107,6 +107,22 @@ export function Progress({ percent, color, tall }: { percent: number; color?: st
   );
 }
 
+/** Centre label for rings/donuts: font auto-scales so text always fits
+ *  inside the ring, perfectly centred, at any amount. Full value in title. */
+export function RingCentreValue({ label, value, title, size = 170, stroke = 22, maxFont = 30 }: {
+  label?: string; value: string; title?: string; size?: number; stroke?: number; maxFont?: number;
+}) {
+  const inner = size - stroke * 2 - 14;
+  const fit = inner / Math.max(1, value.length * 0.56);
+  const fontSize = Math.max(13, Math.min(maxFont, Math.floor(fit)));
+  return (
+    <>
+      {label && <span className="small">{label}</span>}
+      <span className="big" title={title ?? value} style={{ fontSize }}>{value}</span>
+    </>
+  );
+}
+
 export function Ring({ percent, size = 128, stroke = 12, color = '#e85d04', track, children }: {
   percent: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode;
 }) {
@@ -120,16 +136,16 @@ export function Ring({ percent, size = 128, stroke = 12, color = '#e85d04', trac
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - clampPct(percent) / 100)}
           transform={`rotate(-90 ${size / 2} ${size / 2})`} className="ring-value" />
       </svg>
-      <div className="ring-centre">{children}</div>
+      <div className="ring-centre" style={{ width: size - stroke * 2, height: size - stroke * 2 }}>{children}</div>
     </div>
   );
 }
 
-export function Donut({ segments, size = 170, centre }: {
+export function Donut({ segments, size = 186, centre }: {
   segments: { label: string; value: number; color: string }[]; size?: number; centre?: ReactNode;
 }) {
   const total = segments.reduce((s, x) => s + Math.max(0, x.value), 0);
-  const stroke = 22;
+  const stroke = 24;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   let acc = 0;
@@ -149,7 +165,7 @@ export function Donut({ segments, size = 170, centre }: {
           return el;
         })}
       </svg>
-      <div className="ring-centre">{centre}</div>
+      <div className="ring-centre" style={{ width: size - stroke * 2, height: size - stroke * 2 }}>{centre}</div>
     </div>
   );
 }

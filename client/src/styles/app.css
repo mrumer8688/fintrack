@@ -133,9 +133,9 @@ a { color: inherit; }
 .ring { position: relative; flex: none; }
 .ring-track { stroke: var(--track); }
 .ring-value { transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
-.ring-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px; padding: 12px; }
-.ring-centre .big { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1; }
-.ring-centre .small { font-size: 11px; font-weight: 800; color: var(--muted-2); letter-spacing: 0.06em; text-transform: uppercase; }
+.ring-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 4px; overflow: hidden; pointer-events: none; }
+.ring-centre .big { font-family: var(--font-display); font-size: 34px; font-weight: 700; line-height: 1.05; white-space: nowrap; max-width: 100%; }
+.ring-centre .small { font-size: 11px; font-weight: 800; color: var(--muted-2); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; max-width: 100%; }
 
 /* Modal, toast, states */
 .modal-backdrop {
@@ -241,13 +241,14 @@ a { color: inherit; }
 .balance-card {
   color: #fff; border: 0; overflow: hidden; position: relative;
   background:
-    radial-gradient(420px 240px at 105% -20%, rgba(250,163,7,0.65), transparent 65%),
-    radial-gradient(380px 260px at -10% 120%, rgba(232,93,4,0.7), transparent 65%),
-    linear-gradient(145deg, #23262d, #3a3f4a);
+    radial-gradient(420px 240px at 105% -20%, rgba(255,255,255,0.35), transparent 65%),
+    radial-gradient(380px 260px at -10% 120%, rgba(35,38,45,0.45), transparent 65%),
+    linear-gradient(135deg, #d9480f, #e85d04 45%, #f48c06 75%, #faa307);
+  box-shadow: 0 24px 48px rgba(232, 93, 4, 0.38);
 }
-.balance-card .label { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd9b3; }
+.balance-card .label { font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #fff3e0; }
 .balance-card .amount { font-family: var(--font-display); font-size: clamp(38px, 5.4vw, 54px); font-weight: 700; line-height: 1.08; margin: 8px 0 4px; }
-.balance-card .sub { color: #e8e2d9; font-size: 13.5px; }
+.balance-card .sub { color: #fff7ea; font-size: 13.5px; font-weight: 600; }
 .stat-card .stat-icon { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; margin-bottom: 13px; }
 .stat-card .stat-label { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted-2); }
 .stat-card .stat-value { font-family: var(--font-display); font-size: clamp(24px, 3vw, 31px); font-weight: 700; margin-top: 3px; }
@@ -446,7 +447,7 @@ input[type='range'] { width: 100%; accent-color: var(--tangerine); height: 34px;
 .lp-preview:hover { transform: translateY(-6px) rotate(-0.4deg); box-shadow: 0 52px 96px rgba(0,0,0,0.5); }
 .lp-preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .lp-preview-head b { font-family: var(--font-display); font-size: 18px; }
-.lp-balance { background: var(--grad-dark); color: #fff; border-radius: 18px; padding: 19px; position: relative; overflow: hidden; }
+.lp-balance { background: linear-gradient(135deg, #d9480f, #e85d04 45%, #f48c06 75%, #faa307); box-shadow: 0 18px 36px rgba(232,93,4,0.35); color: #fff; border-radius: 18px; padding: 19px; position: relative; overflow: hidden; }
 .lp-balance::after { content: ''; position: absolute; width: 190px; height: 190px; border-radius: 50%; right: -70px; top: -90px; background: rgba(250,163,7,0.4); }
 .lp-balance .k { font-size: 11px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: #ffd9b3; }
 .lp-balance .v { font-family: var(--font-display); font-size: 36px; font-weight: 700; }
@@ -533,3 +534,16 @@ input[type='range'] { width: 100%; accent-color: var(--tangerine); height: 34px;
   .tx-row, .mini-row { flex-wrap: wrap; }
   .tx-actions { margin-left: auto; }
 }
+
+/* Rich stat + wallet tones */
+.stat-card { position: relative; overflow: hidden; }
+.stat-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--grad); }
+.stat-card.tone-mint::before { background: linear-gradient(90deg, #0ca678, #2fbf9b); }
+.stat-card.tone-rose::before { background: linear-gradient(90deg, #d6336c, #ef476f); }
+.stat-card.tone-amber::before { background: linear-gradient(90deg, #f48c06, #faa307); }
+.wallet-mini { color: #fff; border: 0; overflow: hidden; position: relative; min-height: 132px; display: flex; flex-direction: column; text-decoration: none; }
+.wallet-mini::after { content: ''; position: absolute; width: 170px; height: 170px; border-radius: 50%; right: -60px; top: -80px; background: rgba(255,255,255,0.18); }
+.wallet-mini .w-type { font-size: 11px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; opacity: 0.9; }
+.wallet-mini .w-name { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+.wallet-mini .w-balance { font-family: var(--font-display); font-size: clamp(23px, 2.6vw, 30px); font-weight: 700; margin-top: auto; padding-top: 16px; white-space: nowrap; }
+.insight-strip { border-left: 6px solid var(--tangerine); }

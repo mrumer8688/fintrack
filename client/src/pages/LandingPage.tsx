@@ -7,7 +7,7 @@ import { Heatmap, Progress, Ring, stagger } from '../components/ui';
 import '../styles/auth.css';
 
 const FEATURES = [
-  ['wallet', 'icon-orange', 'Accounts & wallets', 'Cash, bank and mobile wallets like Easypaisa or JazzCash — every balance in one place, with easy transfers between them.'],
+  ['wallet', 'icon-orange', 'Accounts & wallets', 'Cash, bank and mobile wallets like EasyPaisa or JazzCash — every balance in one place, with easy transfers between them.'],
   ['activity', 'icon-sky', 'Income & expenses', 'Record money in and out in seconds, with categories, notes and search. Your totals update instantly.'],
   ['budget', 'icon-amber', 'Smart budgets', 'Set an overall monthly limit or per-category budgets, and see exactly how much is left before you overspend.'],
   ['target', 'icon-mint', 'Savings goals', 'Umrah, an emergency fund, a new laptop — set a target, add money step by step and watch the ring fill up.'],

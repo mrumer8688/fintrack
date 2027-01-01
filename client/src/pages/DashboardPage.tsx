@@ -1,21 +1,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import { daysUntil, fmtDate } from '../lib/format';
-import type { Bill, DashboardData } from '../lib/types';
+import { daysUntil, fmtDate, moneyCompact } from '../lib/format';
+import type { Bill, DashboardData, InsightsData, ReportsData } from '../lib/types';
+import { accountTypeLabel } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../hooks/useAuth';
 import { useSettings } from '../hooks/useSettings';
 import AddTransactionModal from '../components/AddTransactionModal';
 import TxRow, { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
-import { Donut, EmptyState, ErrorState, PageHead, Progress, Ring, Skeleton, stagger, useToast } from '../components/ui';
+import { Donut, EmptyState, ErrorState, Heatmap, PageHead, Progress, Ring, RingCentreValue, Skeleton, stagger, useToast } from '../components/ui';
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const { fmt, currency } = useSettings();
   const toast = useToast();
   const { data, error, loading, reload } = useFetch<DashboardData>('/dashboard');
+  const { data: report } = useFetch<ReportsData>('/reports?months=6');
+  const { data: insights } = useFetch<InsightsData>('/insights');
   const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
 
@@ -39,7 +42,7 @@ export default function DashboardPage() {
 
   const { month, health } = data;
   const isNew = data.accounts.length === 0 && data.recentTransactions.length === 0;
-  const donutSegs = data.categoryBreakdown.map((c) => ({ label: c.category, value: c.amount, color: c.color || catColor(c.category) }));
+  const donutSegs = data.categoryBreakdown.map((c) => ({ label: c.category, value: c.amount, color: !c.color || c.color.toLowerCase() === '#868e96' ? catColor(c.category) : c.color }));
 
   return (
     <>
@@ -61,11 +64,11 @@ export default function DashboardPage() {
           <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'}</div>
         </div>
         {[
-          { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', sub: 'This month' },
-          { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', sub: 'This month' },
-          { label: 'Saved', value: month.saved, icon: 'target', cls: 'icon-amber', sub: month.income > 0 ? `${Math.round((month.saved / month.income) * 100)}% of income` : 'Income minus expenses' },
+          { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', tone: 'tone-mint', sub: 'This month' },
+          { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', tone: 'tone-rose', sub: 'This month' },
+          { label: 'Saved', value: month.saved, icon: 'target', cls: 'icon-amber', tone: 'tone-amber', sub: month.income > 0 ? `${Math.round((month.saved / month.income) * 100)}% of income` : 'Income minus expenses' },
         ].map((s, i) => (
-          <div key={s.label} className="card stat-card" style={stagger(i + 1)}>
+          <div key={s.label} className={`card stat-card ${s.tone}`} style={stagger(i + 1)}>
             <div className={`stat-icon ${s.cls}`}><Icon name={s.icon} size={21} /></div>
             <div className="stat-label">{s.label}</div>
             <div className="stat-value">{fmt(s.value)}</div>
@@ -74,9 +77,51 @@ export default function DashboardPage() {
         ))}
       </div>
 
+
+      {data.accounts.length > 0 && (
+        <div className="grid cols-4" style={{ marginBottom: 18 }}>
+          {data.accounts.slice(0, 4).map((a, i) => (
+            <Link key={a.id} to="/app/accounts" className="card wallet-mini" style={{ ...stagger(i), background: walletGradient(a.type) }}>
+              <span className="w-type">{accountTypeLabel(a.type)}</span>
+              <span className="w-name">{a.name}</span>
+              <span className="w-balance">{fmt(a.balance)}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
       <div className="grid main-side">
         <div className="stack">
+
           <section className="card" style={stagger(2)}>
+            <div className="card-head">
+              <div><h3>Income vs expenses</h3><p>Last 6 months</p></div>
+              <div className="chart-legend">
+                <span><i style={{ background: '#0ca678' }} />Income</span>
+                <span><i style={{ background: '#e85d04' }} />Expenses</span>
+              </div>
+            </div>
+            {report && report.series.some((m) => m.income > 0 || m.expenses > 0) ? (
+              <div className="bars">
+                {report.series.map((m, i) => {
+                  const max = Math.max(1, ...report.series.flatMap((x) => [x.income, x.expenses]));
+                  return (
+                    <div key={m.month} className="bar-group">
+                      <div className="bar-pair">
+                        <div className="bar income" title={`${m.label} income ${fmt(m.income)}`} style={{ height: `${Math.max(2, (m.income / max) * 100)}%`, animationDelay: `${i * 0.07}s` }} />
+                        <div className="bar expense" title={`${m.label} expenses ${fmt(m.expenses)}`} style={{ height: `${Math.max(2, (m.expenses / max) * 100)}%`, animationDelay: `${i * 0.07 + 0.05}s` }} />
+                      </div>
+                      <span className="bar-label">{m.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="muted-text">Your income and expense chart will appear here as you add transactions.</p>
+            )}
+          </section>
+
+          <section className="card" style={stagger(3)}>
             <div className="card-head">
               <div><h3>Recent transactions</h3><p>Your latest activity</p></div>
               <Link className="view-link" to="/app/transactions">View all →</Link>
@@ -99,11 +144,11 @@ export default function DashboardPage() {
               <p className="muted-text">No expenses this month yet — your category chart will appear here.</p>
             ) : (
               <div className="donut-wrap">
-                <Donut segments={donutSegs} centre={<><span className="small">Spent</span><span className="big" style={{ fontSize: 24 }}>{fmt(month.expenses)}</span></>} />
+                <Donut segments={donutSegs} centre={<RingCentreValue label="Spent" value={moneyCompact(month.expenses, currency)} title={fmt(month.expenses)} />} />
                 <div className="legend">
                   {data.categoryBreakdown.slice(0, 6).map((c) => (
                     <div key={c.category} className="legend-row">
-                      <i style={{ background: c.color || catColor(c.category) }} />
+                      <i style={{ background: !c.color || c.color.toLowerCase() === '#868e96' ? catColor(c.category) : c.color }} />
                       <span className="grow">{c.category}</span>
                       <span className="muted-text">{Math.round(c.percent)}%</span>
                       <b>{fmt(c.amount)}</b>
@@ -229,10 +274,41 @@ export default function DashboardPage() {
               </div>
             ))}
           </section>
+
+          <section className="card" style={stagger(6)}>
+            <div className="card-head">
+              <div><h3>Spending heatmap</h3><p>Your last 84 days</p></div>
+              <Link className="view-link" to="/app/insights">Insights →</Link>
+            </div>
+            {insights && insights.heatmap.some((d) => d.total > 0)
+              ? <Heatmap days={insights.heatmap} fmt={fmt} />
+              : <p className="muted-text">No spending recorded in the last 84 days yet. Your heatmap will light up as you add expenses.</p>}
+          </section>
+
+          {insights && insights.insights.length > 0 && (
+            <section className="card insight-strip" style={stagger(7)}>
+              <div className="card-head">
+                <div><h3>Smart insight</h3><p>From your real activity</p></div>
+                <span className="badge orange">Insight</span>
+              </div>
+              <b>{insights.insights[0].title}</b>
+              <p className="muted-text" style={{ marginBottom: 0 }}>{insights.insights[0].body}</p>
+            </section>
+          )}
         </div>
       </div>
-
       {adding && <AddTransactionModal onClose={() => setAdding(false)} onSaved={() => void reload()} />}
     </>
   );
+}
+
+function walletGradient(type: string): string {
+  switch (type) {
+    case 'bank': return 'linear-gradient(140deg, #23262d, #3a3f4a 60%, #8a6d1f)';
+    case 'cash': return 'linear-gradient(140deg, #0a8a66, #12b886 60%, #2fbf9b)';
+    case 'jazzcash': return 'linear-gradient(140deg, #c2255c, #e64980 45%, #e85d04)';
+    case 'easypaisa': return 'linear-gradient(140deg, #0b7285, #1098ad 60%, #15aabf)';
+    case 'card': return 'linear-gradient(140deg, #5f3dc4, #7048e8 60%, #9775fa)';
+    default: return 'linear-gradient(140deg, #d9480f, #e85d04 55%, #faa307)';
+  }
 }

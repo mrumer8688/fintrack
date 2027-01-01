@@ -2,7 +2,13 @@ import { fmtDate, signedMoney } from '../lib/format';
 import { PALETTE, Transaction } from '../lib/types';
 import Icon from './icons';
 
+const KNOWN: Record<string, string> = {
+  Food: '#e85d04', Bills: '#faa307', Shopping: '#d6336c', Transport: '#1971c2',
+  Health: '#0ca678', Education: '#7048e8', Entertainment: '#f08c00',
+  Salary: '#12805c', Freelance: '#2fbf9b', Other: '#7c5cbf',
+};
 export function catColor(name: string): string {
+  if (KNOWN[name]) return KNOWN[name];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return PALETTE[h % PALETTE.length];

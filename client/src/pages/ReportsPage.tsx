@@ -5,10 +5,11 @@ import { useFetch } from '../hooks/useFetch';
 import { useSettings } from '../hooks/useSettings';
 import { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
-import { Donut, EmptyState, ErrorState, PageHead, Progress, Skeleton, stagger, useToast } from '../components/ui';
+import { Donut, EmptyState, ErrorState, PageHead, Progress, RingCentreValue, Skeleton, stagger, useToast } from '../components/ui';
+import { moneyCompact } from '../lib/format';
 
 export default function ReportsPage() {
-  const { fmt } = useSettings();
+  const { fmt, currency } = useSettings();
   const toast = useToast();
   const [months, setMonths] = useState(6);
   const [exporting, setExporting] = useState(false);
@@ -105,7 +106,7 @@ export default function ReportsPage() {
                 {data.categories.length === 0 ? <p className="muted-text">No expenses in this period.</p> : (
                   <div className="donut-wrap">
                     <Donut segments={data.categories.map((c) => ({ label: c.category, value: c.amount, color: catColor(c.category) }))}
-                      centre={<><span className="small">Spent</span><span className="big" style={{ fontSize: 22 }}>{fmt(data.totals.expenses)}</span></>} />
+                      centre={<RingCentreValue label="Spent" value={moneyCompact(data.totals.expenses, currency)} title={fmt(data.totals.expenses)} />} />
                     <div className="legend">
                       {data.categories.slice(0, 7).map((c) => (
                         <div key={c.category} className="legend-row">
