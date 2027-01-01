@@ -5,6 +5,7 @@ import { SettingsProvider } from '../hooks/useSettings';
 import AddTransactionModal from './AddTransactionModal';
 import Icon from './icons';
 import { LogoMark } from './ui';
+import PointerFx from './PointerFx';
 
 const NAV = [
   ['/app', 'Dashboard', 'home'], ['/app/transactions', 'Transactions', 'activity'],
@@ -63,6 +64,7 @@ export default function AppShell() {
         </aside>
 
         <div className="shell-main">
+          <PointerFx variant="app" />
           <header className="topbar">
             <Link to="/app" className="logo mobile-logo"><LogoMark />Fin<span>Track</span></Link>
             <form className="search-box" onSubmit={onSearch} role="search">

@@ -5,6 +5,7 @@ import { CopilotPreview, WhatIf } from '../components/InsightWidgets';
 import Icon from '../components/icons';
 import { Donut, Heatmap, LogoMark, AuroraParticles, Progress, Ring, RingCentreValue, stagger } from '../components/ui';
 import '../styles/auth.css';
+import PointerFx from '../components/PointerFx';
 
 const FEATURES = [
   ['chart', 'icon-orange', 'Dashboard Analytics', 'Balance, income, expenses and savings at a glance — charts, category donut, budget progress, goals and upcoming bills on one rich dashboard that updates with every transaction.'],
@@ -88,6 +89,7 @@ export default function LandingPage() {
       </div>
 
       <section className="lp-hero">
+        <PointerFx variant="dark" />
         <AuroraParticles />
         <div className="lp-rings" aria-hidden="true" />
         <div className="lp-hero-inner">
@@ -192,6 +194,7 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-section" id="features">
+        <PointerFx variant="light" />
         <div className="lp-section-head">
           <span className="lp-kicker">EVERYTHING IN ONE PLACE</span>
           <h2>Built for real life, <em>not spreadsheets</em></h2>
@@ -214,6 +217,7 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-dark" id="insights">
+        <PointerFx variant="dark" />
         <AuroraParticles count={10} />
         <div className="lp-section">
           <div className="lp-section-head">
@@ -283,6 +287,7 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-section" id="how">
+        <PointerFx variant="light" />
         <div className="lp-section-head">
           <span className="lp-kicker">How it works</span>
           <h2>From zero to <em>in control</em> in minutes</h2>
@@ -304,6 +309,7 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-section" id="faq" style={{ paddingTop: 0 }}>
+        <PointerFx variant="light" />
         <div className="lp-section-head">
           <span className="lp-kicker">FAQ</span>
           <h2>Questions, <em>answered</em></h2>
@@ -321,7 +327,8 @@ export default function LandingPage() {
       </section>
 
       <div className="lp-cta-wrap">
-        <section className="lp-cta"><div className="lp-cta-rings" aria-hidden="true" />
+        <section className="lp-cta">
+          <PointerFx variant="dark" /><div className="lp-cta-rings" aria-hidden="true" />
           <h2>Your money, <em>finally clear.</em></h2>
           <p>Join FinTrack today and turn confusion into confidence — one transaction, one budget, one goal at a time.</p>
           <Link to={user ? '/app' : '/signup'} className="btn primary shine" style={{ padding: '16px 34px', fontSize: 16, borderRadius: 15 }}>
