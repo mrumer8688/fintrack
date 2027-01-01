@@ -1454,3 +1454,50 @@ body { text-rendering: optimizeLegibility; }
 .ambient-rings { border-color:rgba(250,163,7,.65);
   box-shadow:0 0 0 44px rgba(250,163,7,.12), 0 0 0 92px rgba(232,93,4,.1), 0 0 0 144px rgba(250,163,7,.07); }
 .ambient-particle { box-shadow:0 0 18px 6px rgba(250,163,7,.75); }
+
+/* ===== Normal animation + shining dark colour, NO small bubbles (Umer) =====
+   Small bubbles/particles removed everywhere. Colour animation reduced to
+   NORMAL balanced intensity (not too much, not dull). Dark hero colour
+   shines wherever it appears: soft light sheen sweeping the charcoal. */
+.aurora-particles, .ambient-particle { display:none !important; }
+/* Normal intensity ambient orbs/waves/rings */
+.ambient-orb-a { background:radial-gradient(circle, rgba(250,163,7,.62) 0%, rgba(232,93,4,.34) 42%, transparent 72%); animation-duration:18s; }
+.ambient-orb-b { background:radial-gradient(circle, rgba(232,93,4,.62) 0%, rgba(217,72,15,.3) 44%, transparent 72%); animation-duration:21s; }
+.ambient-orb-c { background:radial-gradient(circle, rgba(255,209,102,.5) 0%, rgba(244,140,6,.24) 48%, transparent 74%); animation-duration:24s; }
+.ambient-wave-a { background:radial-gradient(ellipse at center, rgba(255,150,0,.4) 0%, rgba(232,93,4,.18) 50%, transparent 74%); animation-duration:20s; }
+.ambient-wave-b { background:radial-gradient(ellipse at center, rgba(255,190,40,.34) 0%, rgba(217,72,15,.15) 52%, transparent 74%); animation-duration:24s; }
+.ambient-rings { border-color:rgba(250,163,7,.4); box-shadow:0 0 0 44px rgba(250,163,7,.06), 0 0 0 92px rgba(232,93,4,.05), 0 0 0 144px rgba(250,163,7,.035); animation-duration:14s; }
+.lp-hero::before, .lp-dark::before { background:radial-gradient(circle, rgba(250,163,7,.55) 0%, rgba(244,140,6,.28) 40%, transparent 68%); animation-duration:18s; }
+.lp-hero::after, .lp-dark::after { background:radial-gradient(circle, rgba(232,93,4,.55) 0%, rgba(217,72,15,.24) 42%, transparent 68%); animation-duration:21s; }
+.lp-cta { animation-duration:16s; }
+.lp-footer::before { background:radial-gradient(circle, rgba(250,163,7,.34) 0%, rgba(232,93,4,.16) 45%, transparent 70%); animation-duration:22s; }
+/* Shining dark colour: rich charcoal + tangerine/amber glow + soft sheen sweep */
+.lp-hero, .lp-dark {
+  background:
+    radial-gradient(760px 500px at 92% -10%, rgba(250,163,7,.68), transparent 62%),
+    radial-gradient(720px 540px at -8% 112%, rgba(232,93,4,.68), transparent 62%),
+    radial-gradient(620px 420px at 50% 42%, rgba(244,140,6,.3), transparent 68%),
+    linear-gradient(115deg, transparent 30%, rgba(255,214,150,.14) 48%, rgba(250,163,7,.2) 52%, transparent 70%),
+    linear-gradient(rgba(255,190,80,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,190,80,.07) 1px, transparent 1px),
+    linear-gradient(155deg,#26262b,#3a3d45 52%,#201d1a);
+  background-size:auto,auto,auto,260% 100%,38px 38px,38px 38px,auto;
+  animation:shine-sweep 14s ease-in-out infinite;
+}
+@keyframes shine-sweep { 0%,100% { background-position:0 0,0 0,0 0,120% 0,0 0,0 0,0 0; } 50% { background-position:0 0,0 0,0 0,-40% 0,0 0,0 0,0 0; } }
+.sidebar, .dark-panel, .feature-wide, .lp-footer, .bottom-nav {
+  box-shadow:0 24px 52px rgba(35,38,45,.45), 0 10px 34px rgba(232,93,4,.32), inset 0 1px 0 rgba(255,214,150,.35);
+}
+.dark-panel, .feature-wide {
+  background:
+    radial-gradient(460px 300px at 105% -22%, rgba(250,163,7,.66), transparent 62%),
+    radial-gradient(400px 330px at -12% 120%, rgba(232,93,4,.62), transparent 65%),
+    linear-gradient(115deg, transparent 32%, rgba(255,214,150,.13) 50%, transparent 68%),
+    linear-gradient(155deg,#26262b,#3a3d45 58%,#201d1a);
+  background-size:auto,auto,260% 100%,auto;
+  animation:shine-sweep-panel 16s ease-in-out infinite;
+}
+@keyframes shine-sweep-panel { 0%,100% { background-position:0 0,0 0,120% 0,0 0; } 50% { background-position:0 0,0 0,-40% 0,0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero, .lp-dark, .dark-panel, .feature-wide { animation:none !important; }
+}
