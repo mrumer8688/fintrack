@@ -58,11 +58,29 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid main-side" style={{ marginBottom: 18 }}>
+      <div className="grid main-side dashboard-hero" style={{ marginBottom: 18 }}>
         <div className="card balance-card" style={{ ...stagger(0) }}>
-          <div className="label">Total Balance</div>
+          <div className="balance-top">
+            <div className="label">Total Balance</div>
+            <span className="balance-period">{periodLabel}</span>
+          </div>
           <div className="amount"><CountUp value={data.totalBalance} fmt={fmt} /></div>
-          <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'} · {periodLabel.toLowerCase()} income {fmt(month.income)}</div>
+          <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'}</div>
+          <BalanceSparkline series={report?.series ?? []} fallback={month.saved} />
+          <div className="balance-mini-row">
+            <span><small>Income</small><b>{fmt(month.income)}</b></span>
+            <span><small>Expenses</small><b>{fmt(month.expenses)}</b></span>
+            <span><small>Saved</small><b>{fmt(month.saved)}</b></span>
+          </div>
+          {data.accounts.length > 0 && (
+            <div className="balance-accounts">
+              {data.accounts.slice(0, 4).map((a) => (
+                <span key={a.id} className="balance-account-chip">
+                  <i style={{ background: a.color }} />{a.name} · {moneyCompact(a.balance, currency)}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
           <section className="card dark-panel health-panel" style={{ ...stagger(1), textAlign: 'center' }}>
             <div className="card-head" style={{ textAlign: 'left' }}>
@@ -71,14 +89,14 @@ export default function DashboardPage() {
             </div>
             {health.score === null ? (
               <>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <div className="health-ring-wrap" style={{ display: 'flex', justifyContent: 'center' }}>
                   <Ring percent={0} color="#faa307"><span className="big">—</span><span className="small">No score yet</span></Ring>
                 </div>
                 <p className="muted-text" style={{ marginTop: 14 }}>{health.label || 'Add a few transactions and your health score will appear here.'}</p>
               </>
             ) : (
               <>
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <div className="health-ring-wrap" style={{ display: 'flex', justifyContent: 'center' }}>
                   <Ring percent={health.score} color={health.score >= 70 ? '#0ca678' : health.score >= 45 ? '#faa307' : '#e64980'}>
                     <span className="big">{Math.round(health.score)}</span><span className="small">out of 100</span>
                   </Ring>
@@ -93,15 +111,26 @@ export default function DashboardPage() {
 
       <div className="grid cols-3" style={{ marginBottom: 18 }}>
         {[
-          { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', tone: 'tone-mint', sub: periodLabel },
-          { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', tone: 'tone-rose', sub: periodLabel },
-          { label: 'Saved', value: month.saved, icon: 'target', cls: 'icon-amber', tone: 'tone-amber', sub: month.income > 0 ? `${Math.round((month.saved / month.income) * 100)}% of income` : 'Income minus expenses' },
+          { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', tone: 'tone-mint',
+            sub: periodLabel, foot: month.income > 0 ? `You kept ${Math.max(0, Math.round((month.saved / month.income) * 100))}% of it` : 'Add income to see your trend',
+            percent: month.income > 0 ? Math.max(0, (month.saved / month.income) * 100) : 0 },
+          { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', tone: 'tone-rose',
+            sub: periodLabel, foot: month.income > 0 ? `${Math.round((month.expenses / month.income) * 100)}% of income spent` : 'Spending in this period',
+            percent: month.income > 0 ? (month.expenses / month.income) * 100 : 0 },
+          { label: 'Saved', value: month.saved, icon: 'target', cls: 'icon-amber', tone: 'tone-amber',
+            sub: month.income > 0 ? `${Math.round((month.saved / month.income) * 100)}% of income` : 'Income minus expenses',
+            foot: month.saved >= 0 ? 'Ahead this period — keep going' : 'Spending is ahead of income',
+            percent: month.income > 0 ? Math.max(0, (month.saved / month.income) * 100) : 0 },
         ].map((s, i) => (
           <div key={s.label} className={`card stat-card ${s.tone}`} style={stagger(i + 1)}>
             <div className={`stat-icon ${s.cls}`}><Icon name={s.icon} size={21} /></div>
             <div className="stat-label">{s.label}</div>
             <div className="stat-value">{fmt(s.value)}</div>
             <div className="stat-sub">{s.sub}</div>
+            <div className="stat-foot">
+              <Progress percent={s.percent} />
+              <span>{s.foot}</span>
+            </div>
           </div>
         ))}
       </div>
@@ -116,7 +145,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid cols-2" style={{ marginBottom: 18, alignItems: 'start' }}>
+      <div className="grid cols-2" style={{ marginBottom: 18 }}>
           <section className="card" style={stagger(2)}>
             <div className="card-head">
               <div><h3>Income vs expenses</h3><p>{chartLabelFor(period)}</p></div>
@@ -171,7 +200,7 @@ export default function DashboardPage() {
 
       </div>
 
-      <div className="grid cols-3" style={{ marginBottom: 18, alignItems: 'start' }}>
+      <div className="grid cols-3" style={{ marginBottom: 18 }}>
           <section className="card" style={stagger(3)}>
             <div className="card-head">
               <div><h3>Monthly Budget</h3><p>Overall spending limit</p></div>
@@ -308,5 +337,29 @@ export default function DashboardPage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Mini saved-trend sparkline from real report series (white on balance card). */
+function BalanceSparkline({ series, fallback }: {
+  series: { label: string; saved: number }[]; fallback: number;
+}) {
+  const values = series.length > 1 ? series.map((m) => m.saved) : [0, fallback];
+  const max = Math.max(1, ...values.map((v) => Math.abs(v)));
+  const W = 320; const H = 54; const PAD = 6;
+  const points = values.map((v, i) => {
+    const x = values.length <= 1 ? W / 2 : PAD + (i * (W - PAD * 2)) / (values.length - 1);
+    const y = H / 2 - (v / max) * (H / 2 - PAD);
+    return `${x},${y}`;
+  }).join(' ');
+  return (
+    <div className="balance-spark" aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+        <polygon points={`${PAD},${H / 2} ${points} ${W - PAD},${H / 2}`} fill="rgba(255,255,255,.18)" />
+        <polyline points={points} fill="none" stroke="#fff" strokeWidth="3"
+          strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>Saved trend</span>
+    </div>
   );
 }

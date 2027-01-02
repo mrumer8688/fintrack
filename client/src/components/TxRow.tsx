@@ -1,6 +1,7 @@
 import { fmtDate, signedMoney } from '../lib/format';
 import { PALETTE, Transaction } from '../lib/types';
 import Icon from './icons';
+import ReceiptThumb from './Receipt';
 
 const KNOWN: Record<string, string> = {
   Food: '#e85d04', Bills: '#faa307', Shopping: '#e64980', Transport: '#0090e0',
@@ -33,7 +34,13 @@ export default function TxRow({ tx, currency, onEdit, onDelete }: {
       <span className="tx-main">
         <span className="tx-title" style={{ display: 'block' }}>{title}</span>
         <span className="tx-sub" style={{ display: 'block' }}>{sub}</span>
+        {tx.tags && tx.tags.length > 0 && (
+          <span className="tx-tags">
+            {tx.tags.map((tag) => <span key={tag} className="tag-chip small">#{tag}</span>)}
+          </span>
+        )}
       </span>
+      {tx.hasReceipt && <ReceiptThumb transactionId={tx.id} title={title} />}
       <span className={`tx-amount ${tx.type === 'income' ? 'pos' : tx.type === 'expense' ? 'neg' : ''}`}>
         {signedMoney(tx.amount, tx.type, currency)}
       </span>

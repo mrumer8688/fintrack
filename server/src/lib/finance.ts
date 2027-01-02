@@ -103,6 +103,26 @@ export const dateSchema = z
   .refine((value) => !Number.isNaN(Date.parse(value)), 'Please enter a valid date.')
   .transform((value) => new Date(value));
 
+/** Normalises tags: trim, lowercase, dedupe, max 8, short labels only. */
+export function normalizeTags(tags: string[] | undefined): string[] {
+  if (!tags) return [];
+  const seen = new Set<string>();
+  for (const raw of tags) {
+    const tag = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (tag) seen.add(tag);
+    if (seen.size >= 8) break;
+  }
+  return [...seen];
+}
+
+export const tagsSchema = z
+  .array(
+    z.string().trim().min(1).max(24, 'Each tag must be 24 characters or less.')
+      .regex(/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u, 'Tags can use letters, numbers, spaces, - and _.'),
+  )
+  .max(8, 'You can add up to 8 tags.')
+  .transform(normalizeTags);
+
 export const colorSchema = z
   .string()
   .trim()
@@ -261,6 +281,8 @@ export function serializeTransaction(tx: Doc, accountNames: Map<string, string>)
     note: (tx.note as string) ?? '',
     merchant: (tx.merchant as string) ?? '',
     date: new Date(tx.date).toISOString(),
+    hasReceipt: Boolean(tx.hasReceipt),
+    tags: Array.isArray(tx.tags) ? tx.tags : [],
   };
 }
 

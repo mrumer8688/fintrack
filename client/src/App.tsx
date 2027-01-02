@@ -20,6 +20,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const InsightsPage = lazy(() => import('./pages/InsightsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const RecurringPage = lazy(() => import('./pages/RecurringPage'));
 
 function PageFallback() {
   return (
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="insights" element={<InsightsPage />} />
             <Route path="calendar" element={<CalendarPage />} />
+            <Route path="recurring" element={<RecurringPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -8,6 +8,7 @@ import { User } from '../models/User';
 import { Account } from '../models/Account';
 import { seedDefaultCategories } from '../lib/defaultCategories';
 import { sendPasswordResetEmail } from '../lib/mailer';
+import { generateDueRecurring } from '../lib/recurring';
 import { requireAuth, AuthedRequest } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
 
@@ -119,6 +120,8 @@ router.post('/login', async (req, res, next) => {
     if (!user || !ok) {
       return res.status(401).json({ message: 'Email or password is incorrect.' });
     }
+    // App-open check: due recurring transactions appear right away.
+    await generateDueRecurring(String(user._id)).catch(() => ({ generated: 0, rulesChecked: 0 }));
     return res.json({ token: issueToken(String(user._id)), user: publicUser(user) });
   } catch (err) {
     return next(err);
@@ -153,7 +156,7 @@ router.post('/forgot-password', async (req, res, next) => {
       user.set('resetTokenHash', createHash('sha256').update(token).digest('hex'));
       user.set('resetTokenExpires', new Date(Date.now() + 60 * 60 * 1000)); // 1 hour
       await user.save();
-      sendPasswordResetEmail(user.email, token);
+      await sendPasswordResetEmail(user.email, token).catch(() => 'failed');
     }
     // Identical response whether or not the account exists.
     return res.json({

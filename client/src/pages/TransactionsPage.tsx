@@ -22,6 +22,7 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState(params.get('search') ?? '');
   const [type, setType] = useState('');
   const [category, setCategory] = useState('');
+  const [tag, setTag] = useState(params.get('tag') ?? '');
   const [accountId, setAccountId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -36,7 +37,7 @@ export default function TransactionsPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
 
-  useEffect(() => { setSearch(params.get('search') ?? ''); setPage(1); }, [params]);
+  useEffect(() => { setSearch(params.get('search') ?? ''); setTag(params.get('tag') ?? ''); setPage(1); }, [params]);
   useEffect(() => {
     api<{ categories: Category[] }>('/categories').then((r) => setCategories(r.categories)).catch(() => {});
     api<{ accounts: Account[] }>('/accounts').then((r) => setAccounts(r.accounts)).catch(() => {});
@@ -47,16 +48,17 @@ export default function TransactionsPage() {
     if (search.trim()) q.set('search', search.trim());
     if (type) q.set('type', type);
     if (category) q.set('category', category);
+    if (tag.trim()) q.set('tag', tag.trim().toLowerCase());
     if (accountId) q.set('accountId', accountId);
     if (from) q.set('from', from);
     if (to) q.set('to', to);
     if (minAmount) q.set('minAmount', minAmount);
     if (maxAmount) q.set('maxAmount', maxAmount);
     return `/transactions?${q.toString()}`;
-  }, [search, type, category, accountId, from, to, minAmount, maxAmount, page]);
+  }, [search, type, category, tag, accountId, from, to, minAmount, maxAmount, page]);
 
   const { data, error, loading, reload } = useFetch<TxResponse>(path);
-  const filtered = !!(search || type || category || accountId || from || to || minAmount || maxAmount);
+  const filtered = !!(search || type || category || tag || accountId || from || to || minAmount || maxAmount);
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -82,7 +84,7 @@ export default function TransactionsPage() {
 
       <div className="filter-row">
         <span className="grow" style={{ position: 'relative' }}>
-          <input value={search} placeholder="Search merchant, note or category…"
+          <input value={search} placeholder="Search merchant, note, category or tag…"
             onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search transactions" />
         </span>
         <span className="filter-pills" role="tablist" aria-label="Type">
@@ -95,6 +97,10 @@ export default function TransactionsPage() {
           <option value="">All categories</option>
           {[...new Set(categories.map((c) => c.name))].map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
+        <span className="filter-field">Tag
+          <input value={tag} placeholder="e.g. family" aria-label="Filter by tag"
+            onChange={(e) => { setTag(e.target.value); setPage(1); }} />
+        </span>
         <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setPage(1); }} aria-label="Account">
           <option value="">All accounts</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -115,7 +121,7 @@ export default function TransactionsPage() {
         </label>
         {filtered && (
           <button className="btn ghost" onClick={() => {
-            setSearch(''); setType(''); setCategory(''); setAccountId('');
+            setSearch(''); setType(''); setCategory(''); setTag(''); setAccountId('');
             setFrom(''); setTo(''); setMinAmount(''); setMaxAmount(''); setPage(1); setParams({});
           }}>
             Clear filters

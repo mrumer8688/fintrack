@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { downloadCsv } from '../lib/api';
+import { api, downloadCsv } from '../lib/api';
+import type { Budget, Goal, Transaction } from '../lib/types';
 import type { ReportsData } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useSettings } from '../hooks/useSettings';
@@ -15,6 +16,7 @@ export default function ReportsPage() {
   const toast = useToast();
   const { period, label: periodLabel, setPeriod } = usePeriod();
   const [exporting, setExporting] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const { data, error, loading, reload } = useFetch<ReportsData>(`/reports?period=${period}`);
 
   async function exportCsv() {
@@ -24,6 +26,49 @@ export default function ReportsPage() {
       toast('Your transactions CSV is downloading.');
     } catch (e) { toast(e instanceof Error ? e.message : 'Export failed.', 'error'); }
     finally { setExporting(false); }
+  }
+
+  async function downloadPdf() {
+    if (!data) return;
+    setPdfBusy(true);
+    try {
+      const [{ buildReportPdf, downloadBlob }, budgetsRes, goalsRes, txRes] = await Promise.all([
+        import('../lib/pdfReport'),
+        api<{ budgets: Budget[] }>('/budgets').catch(() => ({ budgets: [] as Budget[] })),
+        api<{ goals: Goal[] }>('/goals').catch(() => ({ goals: [] as Goal[] })),
+        api<{ transactions: Transaction[] }>(
+          data.period
+            ? `/transactions?limit=100&from=${encodeURIComponent(data.period.from)}&to=${encodeURIComponent(data.period.to)}`
+            : '/transactions?limit=100',
+        ).catch(() => ({ transactions: [] as Transaction[] })),
+      ]);
+      const topTransactions = [...txRes.transactions]
+        .filter((t) => t.type !== 'transfer')
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 12)
+        .map((t) => ({
+          title: t.merchant || t.category,
+          category: t.category,
+          date: new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+          amount: t.amount,
+          type: t.type,
+        }));
+      const blob = buildReportPdf({
+        periodLabel,
+        generatedOn: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+        currency,
+        totals: data.totals,
+        categories: data.categories,
+        topMerchants: data.topMerchants,
+        budgets: budgetsRes.budgets,
+        goals: goalsRes.goals,
+        topTransactions,
+      });
+      downloadBlob(blob, `fintrack-report-${period}.pdf`);
+      toast('Your PDF report is downloading.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'PDF export failed.', 'error');
+    } finally { setPdfBusy(false); }
   }
 
   const maxBar = Math.max(1, ...(data?.series.flatMap((s) => [s.income, s.expenses]) ?? [1]));
@@ -51,8 +96,8 @@ export default function ReportsPage() {
             <button className="btn ghost" disabled={exporting} onClick={() => void exportCsv()}>
               <Icon name="download" size={16} />{exporting ? 'Preparing…' : 'Export CSV'}
             </button>
-            <button className="btn primary" onClick={() => window.print()}>
-              <Icon name="download" size={16} />Export PDF
+            <button className="btn primary" disabled={pdfBusy || !data} onClick={() => void downloadPdf()}>
+              <Icon name="download" size={16} />{pdfBusy ? 'Preparing…' : 'Download PDF'}
             </button>
           </span>
         )} />

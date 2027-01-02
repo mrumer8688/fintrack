@@ -73,3 +73,31 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
   return data as T;
 }
+
+/** Fetches an authenticated binary (receipt photo) as a Blob. */
+export async function fetchBlob(path: string): Promise<Blob> {
+  const token = localStorage.getItem('fintrack_token');
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    const err = new Error('Could not reach the server. Please check your connection and try again.') as ApiError;
+    err.status = 0;
+    throw err;
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    const err = new Error(data.message ?? 'Could not load the receipt photo.') as ApiError;
+    err.status = res.status;
+    throw err;
+  }
+  return res.blob();
+}
+
+/** Object URL for a transaction's receipt photo (caller revokes it). */
+export async function receiptObjectUrl(transactionId: string): Promise<string> {
+  const blob = await fetchBlob(`/transactions/${transactionId}/receipt`);
+  return URL.createObjectURL(blob);
+}

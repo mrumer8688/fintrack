@@ -5,6 +5,7 @@ import { Bill } from '../models/Bill';
 import { Goal } from '../models/Goal';
 import { Transaction } from '../models/Transaction';
 import { requireAuth } from '../middleware/auth';
+import { generateDueRecurring } from '../lib/recurring';
 import {
   accountNameMap,
   budgetsWithProgress,
@@ -40,6 +41,9 @@ router.get(
     // Stats, donut and recent activity follow the topbar period;
     // budget progress and health score stay current-period by design.
     const range = periodRange(query.period, now);
+    // App-open check: create any due recurring transactions first so
+    // balances/totals below already include salary, rent, etc.
+    await generateDueRecurring(userId, now).catch(() => ({ generated: 0, rulesChecked: 0 }));
 
     const [accounts, month, recent, budgetInfo, goals, upcomingBills, health, breakdown, names] =
       await Promise.all([

@@ -7,7 +7,8 @@ import { PERIODS } from '../lib/period';
 import TopbarSearch from './TopbarSearch';
 import AddTransactionModal from './AddTransactionModal';
 import Icon from './icons';
-import { LogoMark, Wordmark } from './ui';
+import { LogoMark, Wordmark, useToast } from './ui';
+import { api } from '../lib/api';
 import AmbientFx from './AmbientFx';
 import NotificationBell from './NotificationBell';
 
@@ -15,7 +16,8 @@ const NAV = [
   ['/app', 'Dashboard', 'home'], ['/app/transactions', 'Transactions', 'activity'],
   ['/app/accounts', 'Accounts', 'wallet'], ['/app/budgets', 'Budgets', 'budget'],
   ['/app/goals', 'Goals', 'target'], ['/app/bills', 'Bills', 'bill'],
-  ['/app/calendar', 'Calendar', 'calendar'], ['/app/reports', 'Reports', 'chart'], ['/app/insights', 'Insights', 'spark'],
+  ['/app/calendar', 'Calendar', 'calendar'], ['/app/recurring', 'Recurring', 'repeat'],
+  ['/app/reports', 'Reports', 'chart'], ['/app/insights', 'Insights', 'spark'],
   ['/app/settings', 'Settings', 'gear'],
 ] as const;
 const BOTTOM = [NAV[0], ['/app/transactions', 'Activity', 'activity'], NAV[3], NAV[4]] as const;
@@ -66,6 +68,23 @@ export default function AppShell() {
   const [adding, setAdding] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const toast = useToast();
+
+  // App-open check: due recurring transactions (salary, rent…)
+  // are created automatically, once per app open.
+  useEffect(() => {
+    let live = true;
+    api<{ generated: number }>('/recurring/run', { method: 'POST', body: '{}' })
+      .then((r) => {
+        if (live && r.generated > 0) {
+          toast(`${r.generated} recurring transaction${r.generated === 1 ? '' : 's'} added.`);
+          setRefreshKey((k) => k + 1);
+        }
+      })
+      .catch(() => { /* dashboard fetch also runs the check */ });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function onLogout() { await logout(); navigate('/'); }
   return (
@@ -76,14 +95,14 @@ export default function AppShell() {
           <Link to="/app" className="logo"><LogoMark /><Wordmark /></Link>
           <nav className="side-nav" aria-label="Main">
             <span className="side-label">Menu</span>
-            {NAV.slice(0, 7).map(([to, label, icon]) => (
+            {NAV.slice(0, 8).map(([to, label, icon]) => (
               <NavLink key={to} to={to} end={to === '/app'}
                 className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
                 <Icon name={icon} size={19} />{label}
               </NavLink>
             ))}
             <span className="side-label">Insights</span>
-            {NAV.slice(7).map(([to, label, icon]) => (
+            {NAV.slice(8).map(([to, label, icon]) => (
               <NavLink key={to} to={to} end={to === '/app'}
                 className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
                 <Icon name={icon} size={19} />{label}

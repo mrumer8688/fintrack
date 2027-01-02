@@ -9,3 +9,6 @@ client/.env
 coverage/
 .tmp-mongo-verify/
 .tmp-mongo-*/
+
+# PWA icons are generated at build time
+client/public/icons/

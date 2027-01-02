@@ -43,7 +43,7 @@ router.get(
     const [txs, accounts, goals, categories, names] = await Promise.all([
       Transaction.find({
         user: userId,
-        $or: [{ merchant: rx }, { note: rx }, { category: rx }],
+        $or: [{ merchant: rx }, { note: rx }, { category: rx }, { tags: rx }],
       })
         .sort({ date: -1, createdAt: -1 })
         .limit(6)

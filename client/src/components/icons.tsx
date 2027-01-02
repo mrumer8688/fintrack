@@ -34,6 +34,10 @@ const P: Record<string, string> = {
   flame: 'M12 3c1 4-4 5.5-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.5 7 13 4.5 12 3z',
   chevron: 'M6 9l6 6 6-6',
   send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  image: 'M4 5h16v14H4zM4 16l5-5 3 3 3-3 5 5M9 9a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 9 9z',
+  repeat: 'M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3',
+  tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
 };
 export default function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (

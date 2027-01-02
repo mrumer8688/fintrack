@@ -3,7 +3,7 @@ export interface Category { id: string; name: string; kind: 'income' | 'expense'
 export interface Transaction {
   id: string; type: 'income' | 'expense' | 'transfer' | string; amount: number; category: string;
   accountId: string; accountName: string; toAccountId?: string | null; toAccountName?: string | null;
-  note?: string; merchant?: string; date: string;
+  note?: string; merchant?: string; date: string; hasReceipt?: boolean; tags?: string[];
 }
 export interface Budget { id: string; category: string; limit: number; period: string; spent: number; remaining: number; percent: number; status: string; }
 export interface Goal { id: string; name: string; target: number; saved: number; deadline?: string | null; color: string; percent: number; remaining: number; }
@@ -43,3 +43,10 @@ export const PALETTE = ['#e85d04', '#faa307', '#2fbf9b', '#4361ee', '#9b5de5', '
 export const ACCOUNT_TYPES = [['bank','Bank'],['cash','Cash'],['jazzcash','JazzCash'],['easypaisa','EasyPaisa'],['card','Card'],['other','Other']] as const;
 export const accountTypeLabel = (t: string) => ACCOUNT_TYPES.find(([v]) => v === t)?.[1] ?? t;
 export const CURRENCIES = ['PKR', 'USD', 'EUR', 'GBP', 'AED', 'SAR'];
+
+export interface RecurringRule {
+  id: string; title: string; type: 'income' | 'expense' | string; amount: number;
+  category: string; accountId: string; accountName: string;
+  frequency: 'weekly' | 'monthly' | string; startDate: string; nextDue: string;
+  lastGenerated?: string | null; active: boolean; note?: string; tags?: string[];
+}

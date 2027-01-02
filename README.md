@@ -174,8 +174,10 @@ plus `npm run test:auth` and `npm run test:db`; `cd client && npm run build`.
 3. ✅ Real authentication (signup / login / forgot + reset password)
 4. ✅ Real data for every screen (APIs + full landing page + all 9 app
    screens wired to real data; new users start at zero with empty states)
-5. Insights polish + real AI Copilot (done — see below; activates when
-   `GEMINI_API_KEY` is set on the server) + real reset email (pending)
+5. Insights polish + real AI Copilot (done — see below) + receipt
+   photos, recurring transactions, tags, PWA install, PDF report and
+   provider-ready reset email (done — email activates when a free
+   Resend/SMTP key is set on the server, see below)
 6. Go live: GitHub + Vercel (frontend) + Render (API) — only with approval
 7. Portfolio entry + case study — only with approval
 
@@ -218,3 +220,66 @@ Verify locally without a real key: `cd server && npm run test:copilot`
 runs the endpoint against in-memory MongoDB and a local mock Gemini
 server (auth, validation, missing-key 503, grounded payload, provider
 success/error, two-user isolation).
+
+
+## Receipt photos, recurring, tags, PWA, PDF report
+
+- **Receipt photo**: add/edit a transaction and attach a JPG/PNG/WebP
+  photo of the bill. The browser resizes it to max ~1200px JPEG
+  (usually well under 900 KB) before upload; the server validates
+  type, magic bytes and a 2 MB cap, then stores it in its own MongoDB
+  collection — no external service or key. Transaction lists only
+  carry `hasReceipt`; the image itself is served owner-only from
+  `GET /api/transactions/:id/receipt` with private no-store caching.
+  Note: receipts use the free MongoDB space, so very heavy use over
+  years may eventually need cleanup or a bigger plan.
+- **Recurring transactions**: the Recurring screen manages weekly /
+  monthly rules (salary, rent, subscriptions). Due transactions are
+  created automatically when the app opens (login, dashboard fetch,
+  or `POST /api/recurring/run`) — no cron. A unique
+  (rule, due-date) index prevents duplicates; pausing skips that
+  period instead of back-filling; deleting a rule keeps past
+  transactions. Balances update as transactions are generated.
+- **Tags**: up to 8 short tags per transaction (chips in the form),
+  shown on rows, filterable on Transactions and included in search.
+- **Install app (PWA)**: manifest + icons + a service worker that
+  caches only the app shell. API/auth responses are never cached and
+  navigations are network-first, so updates arrive immediately.
+  Settings has an "Install FinTrack app" button when the browser
+  offers installation, plus manual steps otherwise.
+- **PDF report**: Reports → Download PDF builds a clean period
+  report in the browser (summary, categories, top places, budgets,
+  goals, largest transactions) in the approved colours.
+
+Verify: `cd server && npm run test:receipt && npm run test:extras`.
+
+## Password reset email (free provider, one key step)
+
+Forgot-password already creates a hashed, 1-hour, single-use reset
+token. Sending the email activates when ONE free provider is
+configured on the server — until then production logs an honest
+"not configured" line and sends nothing (the UI message stays the
+same either way, so accounts cannot be enumerated).
+
+Recommended free route (Resend):
+
+1. Create a free account at https://resend.com (no card for the free
+   tier), open **API Keys → Create API Key**, and copy the key.
+   Keep it private — never send it in chat.
+2. In the Vercel project, open **Settings → Environment Variables**
+   and add `RESEND_API_KEY` with the key as the value (Secret,
+   Production). Optionally add `EMAIL_FROM` once a sending domain is
+   verified in Resend (e.g. `FinTrack <no-reply@yourdomain.com>`);
+   without it, Resend's `onboarding@resend.dev` sender is used,
+   which only delivers to the Resend account owner's own email —
+   fine for testing, a verified domain is needed for other users.
+3. Also set `CLIENT_URL` (or `APP_URL`) to the live site,
+   `https://fintrack-omega-livid.vercel.app`, so reset links point
+   to the real website.
+4. Redeploy, then use **Forgot password** on the login page and
+   check the inbox.
+
+SMTP alternative: set `SMTP_HOST`, `SMTP_PORT` (587 or 465),
+`SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` instead (for example a
+Gmail address with an app password). Keys/passwords go only into
+Vercel's environment settings — never in code or chat.

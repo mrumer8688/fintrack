@@ -5,6 +5,8 @@ import { Account } from '../models/Account';
 import { Bill } from '../models/Bill';
 import { Goal } from '../models/Goal';
 import { Transaction } from '../models/Transaction';
+import { Receipt } from '../models/Receipt';
+import { parseReceiptDataUrl, ParsedReceipt } from '../lib/receipt';
 import { requireAuth } from '../middleware/auth';
 import {
   accountNameMap,
@@ -20,6 +22,7 @@ import {
   parseRangeDate,
   round2,
   serializeTransaction,
+  tagsSchema,
 } from '../lib/finance';
 
 /**
@@ -43,6 +46,12 @@ const writeSchema = z.object({
   note: z.string().trim().max(200).optional(),
   merchant: z.string().trim().max(80).optional(),
   date: dateSchema.optional(),
+  tags: tagsSchema.optional(),
+  // Receipt photo as a base64 data URL (client-resized/compressed).
+  // On edit: omitted = keep current, null = remove, object = replace.
+  receipt: z
+    .union([z.object({ dataUrl: z.string().max(3_000_000) }), z.null()])
+    .optional(),
 });
 
 const querySchema = z.object({
@@ -50,6 +59,7 @@ const querySchema = z.object({
   type: z.enum(['income', 'expense', 'transfer']).optional(),
   category: z.string().trim().max(40).optional(),
   accountId: z.string().optional(),
+  tag: z.string().trim().toLowerCase().max(24).optional(),
   from: z.string().optional(),
   minAmount: z.coerce.number().min(0).optional(),
   maxAmount: z.coerce.number().min(0).optional(),
@@ -57,6 +67,48 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+/** Validates a receipt payload; sends the 400 and returns undefined on error. */
+function checkedReceipt(
+  input: { dataUrl: string } | null | undefined,
+  res: Parameters<typeof parseBody>[2],
+): ParsedReceipt | null | 'keep' | undefined {
+  // 'keep' = field omitted; undefined return = error already sent.
+  if (input === undefined) return 'keep';
+  if (input === null) return null;
+  const parsed = parseReceiptDataUrl(input.dataUrl);
+  if (!parsed.ok) {
+    res.status(400).json({
+      message: 'Please check the highlighted fields.',
+      fields: { receipt: parsed.message },
+    });
+    return undefined;
+  }
+  return parsed.receipt;
+}
+
+/** Stores/replaces the receipt for a transaction and syncs hasReceipt. */
+async function saveReceipt(
+  transactionId: unknown,
+  userId: string,
+  receipt: ParsedReceipt,
+): Promise<void> {
+  await Receipt.findOneAndUpdate(
+    { transaction: transactionId },
+    {
+      user: userId,
+      transaction: transactionId,
+      contentType: receipt.contentType,
+      data: receipt.data,
+      size: receipt.size,
+    },
+    { upsert: true, new: true },
+  );
+}
+
+async function removeReceipt(transactionId: unknown): Promise<void> {
+  await Receipt.deleteOne({ transaction: transactionId });
+}
 
 router.get(
   '/',
@@ -67,6 +119,7 @@ router.get(
     const filter: Record<string, unknown> = { user: new Types.ObjectId(req.userId) };
     if (query.type) filter.type = query.type;
     if (query.category) filter.category = query.category;
+    if (query.tag) filter.tags = query.tag;
     if (query.accountId) {
       if (!isValidId(query.accountId)) return notFound(res, 'Account');
       const accountObjectId = new Types.ObjectId(query.accountId);
@@ -107,7 +160,7 @@ router.get(
     }
     if (query.search) {
       const pattern = { $regex: escapeRegExp(query.search), $options: 'i' };
-      const searchOr = [{ note: pattern }, { merchant: pattern }, { category: pattern }];
+      const searchOr = [{ note: pattern }, { merchant: pattern }, { category: pattern }, { tags: pattern }];
       // Combine with the account $or (if any) via $and.
       if (filter.$or) {
         filter.$and = [{ $or: filter.$or }, { $or: searchOr }];
@@ -162,6 +215,8 @@ router.post(
     if (!data) return;
     const account = await findOwned(Account, data.accountId, req.userId!);
     if (!account) return notFound(res, 'Account');
+    const receipt = checkedReceipt(data.receipt, res);
+    if (receipt === undefined) return;
 
     const transaction = await Transaction.create({
       user: req.userId,
@@ -172,7 +227,10 @@ router.post(
       note: data.note ?? '',
       merchant: data.merchant ?? '',
       date: data.date ?? new Date(),
+      hasReceipt: Boolean(receipt && receipt !== 'keep'),
+      tags: data.tags ?? [],
     });
+    if (receipt && receipt !== 'keep') await saveReceipt(transaction._id, req.userId!, receipt);
     await applyTransactionEffect(transaction, 1);
     const names = await accountNameMap(req.userId!);
     res.status(201).json({ transaction: serializeTransaction(transaction, names) });
@@ -193,6 +251,8 @@ router.put(
     }
     const account = await findOwned(Account, data.accountId, req.userId!);
     if (!account) return notFound(res, 'Account');
+    const receipt = checkedReceipt(data.receipt, res);
+    if (receipt === undefined) return;
 
     // Reverse the old effect first, then apply the new one — this also
     // covers changing the account, type, or amount.
@@ -204,7 +264,11 @@ router.put(
     if (data.note !== undefined) transaction.note = data.note;
     if (data.merchant !== undefined) transaction.merchant = data.merchant;
     if (data.date !== undefined) transaction.date = data.date;
+    if (data.tags !== undefined) transaction.tags = data.tags;
+    if (receipt !== 'keep') transaction.hasReceipt = Boolean(receipt);
     await transaction.save();
+    if (receipt && receipt !== 'keep') await saveReceipt(transaction._id, req.userId!, receipt);
+    else if (receipt === null) await removeReceipt(transaction._id);
     await applyTransactionEffect(transaction, 1);
 
     const names = await accountNameMap(req.userId!);
@@ -238,8 +302,30 @@ router.delete(
       await bill.save();
     }
 
+    await removeReceipt(transaction._id);
     await transaction.deleteOne();
     res.json({ message: 'Transaction deleted.' });
+  }),
+);
+
+
+/**
+ * Receipt photo bytes. Owner-only: another user's transaction (or a
+ * transaction without a receipt) is a plain 404. Served with private
+ * no-store caching so the image never lands in a shared cache.
+ */
+router.get(
+  '/:id/receipt',
+  handler(async (req, res) => {
+    const transaction = await findOwned(Transaction, req.params.id, req.userId!);
+    if (!transaction) return notFound(res, 'Receipt');
+    const receipt = await Receipt.findOne({ transaction: transaction._id, user: req.userId });
+    if (!receipt) return notFound(res, 'Receipt');
+    res.setHeader('Content-Type', receipt.contentType);
+    res.setHeader('Content-Length', String(receipt.size ?? receipt.data.length));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', 'inline; filename="receipt"');
+    res.send(receipt.data);
   }),
 );
 
