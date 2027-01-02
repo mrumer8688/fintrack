@@ -3,6 +3,8 @@ import { downloadCsv } from '../lib/api';
 import type { ReportsData } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useSettings } from '../hooks/useSettings';
+import { usePeriod } from '../hooks/usePeriod';
+import { PERIODS } from '../lib/period';
 import { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
 import { Donut, EmptyState, ErrorState, PageHead, Progress, RingCentreValue, Skeleton, stagger, useToast } from '../components/ui';
@@ -11,9 +13,9 @@ import { moneyCompact } from '../lib/format';
 export default function ReportsPage() {
   const { fmt, currency } = useSettings();
   const toast = useToast();
-  const [months, setMonths] = useState(6);
+  const { period, label: periodLabel, setPeriod } = usePeriod();
   const [exporting, setExporting] = useState(false);
-  const { data, error, loading, reload } = useFetch<ReportsData>(`/reports?months=${months}`);
+  const { data, error, loading, reload } = useFetch<ReportsData>(`/reports?period=${period}`);
 
   async function exportCsv() {
     setExporting(true);
@@ -37,13 +39,13 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHead title="Your Reports" sub="Understand your spending patterns over time."
+      <PageHead title="Your Reports" sub={`Understand your spending patterns — ${periodLabel.toLowerCase()}.`}
         action={(
           <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="filter-pills" role="tablist" aria-label="Time range">
-              {[[1, 'This Month'], [3, '3 Months'], [6, '6 Months'], [12, '12 Months']].map(([v, label]) => (
-                <button key={v} type="button" className={`filter-pill ${months === v ? 'active' : ''}`}
-                  onClick={() => setMonths(Number(v))}>{label}</button>
+              {PERIODS.map((p) => (
+                <button key={p.id} type="button" className={`filter-pill ${period === p.id ? 'active' : ''}`}
+                  onClick={() => setPeriod(p.id)}>{p.label}</button>
               ))}
             </span>
             <button className="btn ghost" disabled={exporting} onClick={() => void exportCsv()}>
@@ -66,12 +68,12 @@ export default function ReportsPage() {
               <div className="card stat-card" style={stagger(0)}>
                 <div className="stat-label">Total income</div>
                 <div className="stat-value pos">{fmt(data.totals.income)}</div>
-                <div className="stat-sub">Last {months} months</div>
+                <div className="stat-sub">{periodLabel}</div>
               </div>
               <div className="card stat-card" style={stagger(1)}>
                 <div className="stat-label">Total expenses</div>
                 <div className="stat-value neg">{fmt(data.totals.expenses)}</div>
-                <div className="stat-sub">Last {months} months</div>
+                <div className="stat-sub">{periodLabel}</div>
               </div>
               <div className="card stat-card" style={stagger(2)}>
                 <div className="stat-label">Total saved</div>
@@ -105,7 +107,7 @@ export default function ReportsPage() {
 
             <div className="grid cols-2">
               <section className="card" style={stagger(2)}>
-                <div className="card-head"><div><h3>Spending by category</h3><p>Where the money went</p></div></div>
+                <div className="card-head"><div><h3>Spending by category</h3><p>Where the money went · {periodLabel}</p></div></div>
                 {data.categories.length === 0 ? <p className="muted-text">No expenses in this period.</p> : (
                   <div className="donut-wrap">
                     <Donut segments={data.categories.map((c) => ({ label: c.category, value: c.amount, color: catColor(c.category) }))}
@@ -161,7 +163,7 @@ export default function ReportsPage() {
             </div>
 
             <section className="card" style={stagger(4)}>
-              <div className="card-head"><div><h3>Top places you spend</h3><p>Your biggest merchants and payees</p></div></div>
+              <div className="card-head"><div><h3>Top places you spend</h3><p>Your biggest merchants and payees · {periodLabel}</p></div></div>
               {data.topMerchants.length === 0 ? <p className="muted-text">Add a “where / who” when recording expenses to see your top places here.</p> : (
                 <div className="stack" style={{ gap: 14 }}>
                   {data.topMerchants.slice(0, 6).map((m) => (

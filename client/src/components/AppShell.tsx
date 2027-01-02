@@ -1,7 +1,10 @@
-import { FormEvent, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { SettingsProvider } from '../hooks/useSettings';
+import { PeriodProvider, usePeriod } from '../hooks/usePeriod';
+import { PERIODS } from '../lib/period';
+import TopbarSearch from './TopbarSearch';
 import AddTransactionModal from './AddTransactionModal';
 import Icon from './icons';
 import { LogoMark, Wordmark } from './ui';
@@ -17,22 +20,57 @@ const NAV = [
 ] as const;
 const BOTTOM = [NAV[0], ['/app/transactions', 'Activity', 'activity'], NAV[3], NAV[4]] as const;
 
+function PeriodPill() {
+  const { period, label, setPeriod } = usePeriod();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, []);
+
+  return (
+    <div className="period-wrap" ref={ref}>
+      <button type="button" className="period-pill" aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}>
+        <Icon name="calendar" size={15} />{label}<Icon name="chevron" size={14} />
+      </button>
+      {open && (
+        <div className="period-menu" role="listbox" aria-label="Choose period">
+          {PERIODS.map((p) => (
+            <button key={p.id} type="button" role="option" aria-selected={period === p.id}
+              className={`period-option ${period === p.id ? 'active' : ''}`}
+              onClick={() => { setPeriod(p.id); setOpen(false); }}>
+              <span className="period-option-text"><b>{p.label}</b><small>{p.hint}</small></span>
+              {period === p.id && <Icon name="check" size={16} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   async function onLogout() { await logout(); navigate('/'); }
-  function onSearch(e: FormEvent) {
-    e.preventDefault();
-    navigate(`/app/transactions${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''}`);
-  }
-
   return (
     <SettingsProvider>
+    <PeriodProvider>
       <div className="shell">
         <aside className="sidebar">
           <Link to="/app" className="logo"><LogoMark /><Wordmark /></Link>
@@ -68,16 +106,12 @@ export default function AppShell() {
           <AmbientFx variant="app" />
           <header className="topbar">
             <Link to="/app" className="logo mobile-logo"><LogoMark /><Wordmark /></Link>
-            <form className="search-box" onSubmit={onSearch} role="search">
-              <Icon name="search" size={18} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search transactions…" aria-label="Search transactions" />
-            </form>
-            <span className="period-pill"><Icon name="calendar" size={15} />This Month</span>
-            <NotificationBell />
+            <TopbarSearch />
+            <PeriodPill />
             <button className="btn primary" style={{ marginLeft: 'auto' }} onClick={() => setAdding(true)}>
               <Icon name="plus" size={17} /><span className="add-btn-label">Add Transaction</span>
             </button>
+            <NotificationBell />
           </header>
           <main className="page"><Outlet key={refreshKey} /></main>
         </div>
@@ -115,6 +149,7 @@ export default function AppShell() {
             onSaved={() => setRefreshKey((k) => k + 1)} />
         )}
       </div>
+    </PeriodProvider>
     </SettingsProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { Account } from '../models/Account';
 import { Bill } from '../models/Bill';
 import { Goal } from '../models/Goal';
@@ -7,43 +8,61 @@ import { requireAuth } from '../middleware/auth';
 import {
   accountNameMap,
   budgetsWithProgress,
-  categoryBreakdown,
+  categoryBreakdownBetween,
   computeHealth,
-  currentMonthTotals,
   handler,
+  parseBody,
+  PERIOD_IDS,
+  periodRange,
   round2,
   serializeAccount,
   serializeBill,
   serializeGoal,
   serializeTransaction,
+  totalsBetween,
 } from '../lib/finance';
 
 /** Dashboard summary for the home screen (Step 4). */
 const router = Router();
 router.use(requireAuth);
 
+const querySchema = z.object({
+  period: z.enum(PERIOD_IDS).default('this-month'),
+});
+
 router.get(
   '/',
   handler(async (req, res) => {
+    const query = parseBody(querySchema, req.query, res);
+    if (!query) return;
     const userId = req.userId!;
     const now = new Date();
+    // Stats, donut and recent activity follow the topbar period;
+    // budget progress and health score stay current-period by design.
+    const range = periodRange(query.period, now);
 
     const [accounts, month, recent, budgetInfo, goals, upcomingBills, health, breakdown, names] =
       await Promise.all([
         Account.find({ user: userId }).sort({ createdAt: 1 }).lean(),
-        currentMonthTotals(userId, now),
-        Transaction.find({ user: userId }).sort({ date: -1, createdAt: -1 }).limit(5).lean(),
+        totalsBetween(userId, range.from, range.to),
+        Transaction.find({ user: userId, date: { $gte: range.from, $lt: range.to } })
+          .sort({ date: -1, createdAt: -1 }).limit(5).lean(),
         budgetsWithProgress(userId, now),
         Goal.find({ user: userId }).sort({ createdAt: 1 }).lean(),
         // Unpaid bills soonest first (overdue ones naturally come first).
         Bill.find({ user: userId, paid: false }).sort({ dueDate: 1, createdAt: 1 }).limit(5).lean(),
         computeHealth(userId, now),
-        categoryBreakdown(userId, now),
+        categoryBreakdownBetween(userId, range.from, range.to),
         accountNameMap(userId),
       ]);
 
     const serializedAccounts = accounts.map(serializeAccount);
     res.json({
+      period: {
+        id: range.id, label: range.label,
+        from: range.from.toISOString(), to: range.to.toISOString(),
+        seriesMonths: range.seriesMonths,
+      },
       totalBalance: round2(serializedAccounts.reduce((sum, a) => sum + a.balance, 0)),
       month,
       accounts: serializedAccounts,

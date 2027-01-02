@@ -30,10 +30,12 @@ import {
  * from it, in English, with PKR amounts and no invented numbers.
  */
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
 /** Tried in order (max 3 attempts) when a model is missing/overloaded/quota-blocked.
- *  gemini-2.0-flash first: fastest/most widely available on free keys. */
-export const GEMINI_MODEL_FALLBACKS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+ *  gemini-2.5-flash-lite first: the lite tier is far less overloaded
+ *  (the bigger Flash models returned 503 UNAVAILABLE for Umer's key),
+ *  then the widely available 2.0 Flash, then full 2.5 Flash. */
+export const GEMINI_MODEL_FALLBACKS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
 export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';

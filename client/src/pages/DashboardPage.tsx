@@ -6,6 +6,8 @@ import type { Bill, DashboardData, InsightsData, ReportsData } from '../lib/type
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../hooks/useAuth';
 import { useSettings } from '../hooks/useSettings';
+import { usePeriod } from '../hooks/usePeriod';
+import { chartLabelFor, chartMonthsFor } from '../lib/period';
 import BankCard from '../components/BankCard';
 import TxRow, { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
@@ -15,8 +17,9 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const { fmt, currency } = useSettings();
   const toast = useToast();
-  const { data, error, loading, reload } = useFetch<DashboardData>('/dashboard');
-  const { data: report } = useFetch<ReportsData>('/reports?months=6');
+  const { period, label: periodLabel } = usePeriod();
+  const { data, error, loading, reload } = useFetch<DashboardData>(`/dashboard?period=${period}`);
+  const { data: report } = useFetch<ReportsData>(`/reports?months=${chartMonthsFor(period)}`);
   const { data: insights } = useFetch<InsightsData>('/insights');
   const [paying, setPaying] = useState<string | null>(null);
 
@@ -44,7 +47,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHead title={`${greet}${first ? `, ${first}` : ''}`} sub="Your money at a glance — this month so far."
+      <PageHead title={`${greet}${first ? `, ${first}` : ''}`} sub={`Your money at a glance — ${periodLabel.toLowerCase()}.`}
  />
 
       {isNew && (
@@ -59,7 +62,7 @@ export default function DashboardPage() {
         <div className="card balance-card" style={{ ...stagger(0) }}>
           <div className="label">Total Balance</div>
           <div className="amount"><CountUp value={data.totalBalance} fmt={fmt} /></div>
-          <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'} · this month income {fmt(month.income)}</div>
+          <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'} · {periodLabel.toLowerCase()} income {fmt(month.income)}</div>
         </div>
           <section className="card dark-panel health-panel" style={{ ...stagger(1), textAlign: 'center' }}>
             <div className="card-head" style={{ textAlign: 'left' }}>
@@ -90,8 +93,8 @@ export default function DashboardPage() {
 
       <div className="grid cols-3" style={{ marginBottom: 18 }}>
         {[
-          { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', tone: 'tone-mint', sub: 'This month' },
-          { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', tone: 'tone-rose', sub: 'This month' },
+          { label: 'Income', value: month.income, icon: 'arrowUp', cls: 'icon-mint', tone: 'tone-mint', sub: periodLabel },
+          { label: 'Expenses', value: month.expenses, icon: 'arrowDown', cls: 'icon-rose', tone: 'tone-rose', sub: periodLabel },
           { label: 'Saved', value: month.saved, icon: 'target', cls: 'icon-amber', tone: 'tone-amber', sub: month.income > 0 ? `${Math.round((month.saved / month.income) * 100)}% of income` : 'Income minus expenses' },
         ].map((s, i) => (
           <div key={s.label} className={`card stat-card ${s.tone}`} style={stagger(i + 1)}>
@@ -116,7 +119,7 @@ export default function DashboardPage() {
       <div className="grid cols-2" style={{ marginBottom: 18, alignItems: 'start' }}>
           <section className="card" style={stagger(2)}>
             <div className="card-head">
-              <div><h3>Income vs expenses</h3><p>Last 6 months</p></div>
+              <div><h3>Income vs expenses</h3><p>{chartLabelFor(period)}</p></div>
               <div className="chart-legend">
                 <span><i style={{ background: '#0ca678' }} />Income</span>
                 <span><i style={{ background: '#e85d04' }} />Expenses</span>
@@ -144,11 +147,11 @@ export default function DashboardPage() {
 
           <section className="card" style={stagger(3)}>
             <div className="card-head">
-              <div><h3>Where your money goes</h3><p>Spending by category this month</p></div>
+              <div><h3>Where your money goes</h3><p>Spending by category · {periodLabel}</p></div>
               <Link className="view-link" to="/app/reports">Reports →</Link>
             </div>
             {donutSegs.length === 0 ? (
-              <p className="muted-text">No expenses this month yet — your category chart will appear here.</p>
+              <p className="muted-text">No expenses in this period yet — your category chart will appear here.</p>
             ) : (
               <div className="donut-wrap">
                 <Donut segments={donutSegs} centre={<RingCentreValue label="Spent" value={moneyCompact(month.expenses, currency)} title={fmt(month.expenses)} />} />
@@ -242,7 +245,7 @@ export default function DashboardPage() {
         <div className="stack">
           <section className="card" style={stagger(3)}>
             <div className="card-head">
-              <div><h3>Recent Transactions</h3><p>Your latest activity</p></div>
+              <div><h3>Recent Transactions</h3><p>Latest activity · {periodLabel}</p></div>
               <Link className="view-link" to="/app/transactions">View all →</Link>
             </div>
             <div className="filter-pills" style={{ marginBottom: 8 }}>
@@ -251,7 +254,7 @@ export default function DashboardPage() {
               <Link className="filter-pill" to="/app/transactions">Expenses</Link>
             </div>
             {data.recentTransactions.length === 0 ? (
-              <p className="muted-text">No transactions yet. Tap “Add Transaction” to record your first income or expense.</p>
+              <p className="muted-text">No transactions in this period. Tap “Add Transaction” to record income or an expense.</p>
             ) : (
               <div className="tx-list">
                 {data.recentTransactions.map((tx) => <TxRow key={tx.id} tx={tx} currency={currency} />)}

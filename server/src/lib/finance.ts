@@ -174,6 +174,50 @@ export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Shared topbar period selector values (client + server must agree). */
+export const PERIOD_IDS = ['this-month', 'last-month', 'last-6-months', 'this-year'] as const;
+export type PeriodId = (typeof PERIOD_IDS)[number];
+
+export interface PeriodRange {
+  id: PeriodId;
+  label: string;
+  from: Date;
+  to: Date; // exclusive
+  /** Monthly series buckets covering [from, to). */
+  seriesMonths: number;
+}
+
+/** Resolves a period id to its [from, to) range in server-local time. */
+export function periodRange(id: PeriodId, now = new Date()): PeriodRange {
+  const thisMonth = startOfMonth(now);
+  switch (id) {
+    case 'last-month':
+      return {
+        id, label: 'Last Month',
+        from: new Date(now.getFullYear(), now.getMonth() - 1, 1), to: thisMonth,
+        seriesMonths: 1,
+      };
+    case 'last-6-months':
+      return {
+        id, label: 'Last 6 Months',
+        from: new Date(now.getFullYear(), now.getMonth() - 5, 1), to: startOfNextMonth(now),
+        seriesMonths: 6,
+      };
+    case 'this-year':
+      return {
+        id, label: 'This Year',
+        from: new Date(now.getFullYear(), 0, 1), to: new Date(now.getFullYear() + 1, 0, 1),
+        seriesMonths: now.getMonth() + 1,
+      };
+    default:
+      return {
+        id: 'this-month', label: 'This Month',
+        from: thisMonth, to: startOfNextMonth(now),
+        seriesMonths: 1,
+      };
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Serializers                                                         */
 /* ------------------------------------------------------------------ */
@@ -403,8 +447,11 @@ export async function budgetsWithProgress(userId: string, now = new Date()) {
 
 /** Current-month expense breakdown by category, largest first. */
 export async function categoryBreakdown(userId: string, now = new Date()) {
-  const from = startOfMonth(now);
-  const to = startOfNextMonth(now);
+  return categoryBreakdownBetween(userId, startOfMonth(now), startOfNextMonth(now));
+}
+
+/** Expense breakdown by category in [from, to), largest first. */
+export async function categoryBreakdownBetween(userId: string, from: Date, to: Date) {
   const rows = await Transaction.aggregate([
     { $match: { user: new Types.ObjectId(userId), type: 'expense', date: { $gte: from, $lt: to } } },
     { $group: { _id: '$category', amount: { $sum: '$amount' } } },

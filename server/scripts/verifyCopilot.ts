@@ -71,16 +71,16 @@ async function main(): Promise<void> {
       } else if (mockMode === 'geminiDownGroqOk') {
         res.statusCode = 500;
         res.end(JSON.stringify({ error: { status: 'INTERNAL', message: 'mock gemini down' } }));
-      } else if (mockMode === 'model404' && calledModel === 'gemini-2.0-flash') {
+      } else if (mockMode === 'model404' && calledModel === 'gemini-2.5-flash-lite') {
         res.statusCode = 404;
-        res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.0-flash is not found for API version v1beta' } }));
+        res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.5-flash-lite is not found for API version v1beta' } }));
       } else if (mockMode === 'keyInvalid') {
         res.statusCode = 403;
         res.end(JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: 'API key not valid. Please pass a valid API key. test-key-not-real' } }));
       } else if (mockMode === 'quota') {
         res.statusCode = 429;
         res.end(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded' } }));
-      } else if (mockMode === 'overloadedOnce' && calledModel === 'gemini-2.0-flash') {
+      } else if (mockMode === 'overloadedOnce' && calledModel === 'gemini-2.5-flash-lite') {
         res.statusCode = 503;
         res.end(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'model overloaded' } }));
       } else if (mockMode === 'error') {
@@ -153,8 +153,8 @@ async function main(): Promise<void> {
       history: [{ role: 'user', text: 'Hello' }, { role: 'assistant', text: 'Hello! Ask me anything.' }],
     });
     check('provider success -> 200 reply', ok.status === 200 && ok.json.reply.includes('Rs 3,000'));
-    check('default model reported', ok.json.model === 'gemini-2.0-flash');
-    check('called generateContent for default model', lastUrl === '/v1beta/models/gemini-2.0-flash:generateContent', lastUrl);
+    check('default model reported (lite first)', ok.json.model === 'gemini-2.5-flash-lite');
+    check('called generateContent for default model', lastUrl === '/v1beta/models/gemini-2.5-flash-lite:generateContent', lastUrl);
     check('key sent as header, not in URL', lastHeaders['x-goog-api-key'] === 'test-key-not-real' && !lastUrl.includes('test-key'));
     const promptText = JSON.stringify(lastBody);
     check('system prompt grounds answers', promptText.includes('Answer ONLY from the user financial summary'));
@@ -185,13 +185,13 @@ check('provider detail not leaked', !JSON.stringify(providerError.json).includes
     /* Fallback: first model 404 -> next model answers */
     mockMode = 'model404'; calledModels.length = 0;
     const fallback = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('model 404 falls back to next model', fallback.status === 200 && fallback.json.model === 'gemini-2.5-flash', calledModels.join(','));
-    check('fallback tried models in order', calledModels.join(',') === 'gemini-2.0-flash,gemini-2.5-flash');
+    check('model 404 falls back to next model', fallback.status === 200 && fallback.json.model === 'gemini-2.0-flash', calledModels.join(','));
+    check('fallback tried models in order', calledModels.join(',') === 'gemini-2.5-flash-lite,gemini-2.0-flash');
 
     /* Fallback: first model overloaded 503 -> next model answers */
     mockMode = 'overloadedOnce'; calledModels.length = 0;
     const overloaded = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.5-flash');
+    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.0-flash');
 
     /* Invalid key: distinct code, no fallback masking, no key leaked */
     mockMode = 'keyInvalid'; calledModels.length = 0;

@@ -1,7 +1,8 @@
 /**
  * Local verification only (npm run test:features): in-memory MongoDB +
  * real Express app. Covers calendar, CSV import, notifications,
- * category CRUD and amount-range filters. Never touches Atlas.
+ * category CRUD, amount-range filters, topbar period and global
+ * search. Never touches Atlas.
  */
 import { mkdirSync } from 'fs';
 import { join } from 'path';
@@ -119,6 +120,74 @@ async function main(): Promise<void> {
     check('dismiss persists', !afterDismiss.json.notifications.some((n: any) => n.key === firstKey));
     const noticesB = await req('GET', '/notifications', tokenB);
     check('notifications are user-scoped', noticesB.json.notifications.length === 0);
+
+
+    /* Topbar period: dashboard + reports follow the selected range */
+    const lastMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 15);
+    await req('POST', '/transactions', tokenA, {
+      type: 'expense', amount: 4000, category: 'Food', accountId: bank.id,
+      merchant: 'OldCafe', date: lastMonthDate.toISOString(),
+    });
+    const dashThis = await req('GET', '/dashboard?period=this-month', tokenA);
+    check('dashboard this-month period totals',
+      dashThis.json.period.id === 'this-month' && dashThis.json.month.income === 120000
+        && dashThis.json.month.expenses === 5500, JSON.stringify(dashThis.json.month));
+    const dashLast = await req('GET', '/dashboard?period=last-month', tokenA);
+    check('dashboard last-month period totals + donut + recent',
+      dashLast.json.period.label === 'Last Month' && dashLast.json.month.income === 0
+        && dashLast.json.month.expenses === 4000
+        && dashLast.json.categoryBreakdown[0]?.category === 'Food'
+        && dashLast.json.categoryBreakdown[0]?.amount === 4000
+        && dashLast.json.recentTransactions.length === 1
+        && dashLast.json.recentTransactions[0].merchant === 'OldCafe');
+    const dash6 = await req('GET', '/dashboard?period=last-6-months', tokenA);
+    check('dashboard last-6-months includes last month',
+      dash6.json.month.expenses === 9500 && dash6.json.period.seriesMonths === 6);
+    const dashYear = await req('GET', '/dashboard?period=this-year', tokenA);
+    check('dashboard this-year period totals',
+      dashYear.json.month.income === 120000
+        && dashYear.json.month.expenses === (today.getMonth() === 0 ? 5500 : 9500)
+        && dashYear.json.period.seriesMonths === today.getMonth() + 1);
+    check('dashboard invalid period -> 400',
+      (await req('GET', '/dashboard?period=forever', tokenA)).status === 400);
+    const dashB = await req('GET', '/dashboard?period=last-month', tokenB);
+    check('dashboard period is user-scoped', dashB.json.month.expenses === 0);
+
+    const repLast = await req('GET', '/reports?period=last-month', tokenA);
+    check('reports last-month series + categories + merchants',
+      repLast.json.period.id === 'last-month' && repLast.json.series.length === 1
+        && repLast.json.series[0].expenses === 4000
+        && repLast.json.categories[0]?.amount === 4000
+        && repLast.json.topMerchants[0]?.name === 'OldCafe', JSON.stringify(repLast.json.totals));
+    const repYear = await req('GET', '/reports?period=this-year', tokenA);
+    check('reports this-year series covers Jan..now',
+      repYear.json.series.length === today.getMonth() + 1
+        && repYear.json.totals.income === 120000);
+    check('reports invalid period -> 400',
+      (await req('GET', '/reports?period=forever', tokenA)).status === 400);
+
+    /* Global topbar search */
+    check('search requires auth (401)', (await req('GET', '/search?q=cafe')).status === 401);
+    const searchCafe = await req('GET', '/search?q=cafe', tokenA);
+    check('search finds transactions by merchant',
+      searchCafe.json.transactions.length === 2
+        && searchCafe.json.transactions.every((t: any) => /cafe/i.test(t.merchant)));
+    const searchGoal = await req('GET', '/search?q=umrah', tokenA);
+    check('search finds goals', searchGoal.json.goals.length === 1 && searchGoal.json.goals[0].name === 'Umrah');
+    const searchAccount = await req('GET', '/search?q=bank', tokenA);
+    check('search finds accounts', searchAccount.json.accounts.some((x: any) => x.name === 'Bank'));
+    const searchCategory = await req('GET', '/search?q=food', tokenA);
+    check('search finds categories', searchCategory.json.categories.some((x: any) => x.name === 'Food'));
+    const searchShort = await req('GET', '/search?q=x', tokenA);
+    check('search under 2 chars returns empty groups',
+      searchShort.json.transactions.length === 0 && searchShort.json.accounts.length === 0
+        && searchShort.json.goals.length === 0 && searchShort.json.categories.length === 0);
+    const searchB = await req('GET', '/search?q=cafe', tokenB);
+    check('search is user-scoped',
+      searchB.json.transactions.length === 0 && searchB.json.goals.length === 0);
+    const searchRegex = await req('GET', '/search?q=' + encodeURIComponent('.*'), tokenA);
+    check('search treats query as plain text (no regex injection)',
+      searchRegex.json.transactions.length === 0 && searchRegex.json.accounts.length === 0);
 
     console.log(`\n[verify] features: ${passed} passed, ${failed} failed`);
     if (failed > 0) process.exitCode = 1;

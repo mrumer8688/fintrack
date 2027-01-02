@@ -6,12 +6,15 @@ import { requireAuth } from '../middleware/auth';
 import {
   accountNameMap,
   categoryBreakdown,
+  categoryBreakdownBetween,
   dayKey,
   handler,
   monthKey,
   monthLabel,
   parseBody,
   parseRangeDate,
+  PERIOD_IDS,
+  periodRange,
   round2,
   startOfMonth,
   startOfNextMonth,
@@ -28,6 +31,10 @@ router.use(requireAuth);
 
 const querySchema = z.object({
   months: z.coerce.number().int().min(1).max(24).default(6),
+  // Shared topbar period; when present it drives the series AND the
+  // category/merchant breakdowns. Legacy ?months= keeps its old
+  // current-month breakdown behaviour.
+  period: z.enum(PERIOD_IDS).optional(),
 });
 
 const csvQuerySchema = z.object({
@@ -41,8 +48,12 @@ router.get(
     const query = parseBody(querySchema, req.query, res);
     if (!query) return;
     const now = new Date();
-    const firstMonth = new Date(now.getFullYear(), now.getMonth() - (query.months - 1), 1);
-    const end = startOfNextMonth(now);
+    const range = query.period ? periodRange(query.period, now) : null;
+    const months = range ? range.seriesMonths : query.months;
+    const firstMonth = range
+      ? range.from
+      : new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
+    const end = range ? range.to : startOfNextMonth(now);
 
     const rows = await Transaction.aggregate([
       {
@@ -65,7 +76,7 @@ router.get(
     ]);
 
     const series = [];
-    for (let i = 0; i < query.months; i += 1) {
+    for (let i = 0; i < months; i += 1) {
       const monthDate = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + i, 1);
       const sumFor = (type: string) =>
         round2(
@@ -87,14 +98,17 @@ router.get(
       });
     }
 
+    const breakdownFrom = range ? range.from : startOfMonth(now);
     const [breakdown, merchantRows] = await Promise.all([
-      categoryBreakdown(req.userId!, now),
+      range
+        ? categoryBreakdownBetween(req.userId!, range.from, range.to)
+        : categoryBreakdown(req.userId!, now),
       Transaction.aggregate([
         {
           $match: {
             user: new Types.ObjectId(req.userId),
             type: 'expense',
-            date: { $gte: startOfMonth(now), $lt: end },
+            date: { $gte: breakdownFrom, $lt: end },
           },
         },
         {
@@ -130,6 +144,9 @@ router.get(
     totals.saved = round2(totals.income - totals.expenses);
 
     res.json({
+      period: range
+        ? { id: range.id, label: range.label, from: range.from.toISOString(), to: range.to.toISOString(), seriesMonths: range.seriesMonths }
+        : null,
       series,
       categories: breakdown.map(({ category, amount, percent }) => ({ category, amount, percent })),
       topMerchants: merchantRows.map((row) => ({

@@ -71,6 +71,7 @@ export default function NotificationBell() {
   return (
     <div className="bell-wrap" ref={ref}>
       <button className="icon-btn bell-btn" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
+        aria-haspopup="dialog" aria-expanded={open}
         onClick={() => { setOpen((v) => !v); if (!open) void load(); }}>
         <Icon name="bell" size={18} />
         {unread > 0 && <span className="bell-count">{unread > 9 ? '9+' : unread}</span>}
@@ -81,19 +82,21 @@ export default function NotificationBell() {
             <h3>Notifications</h3>
             {unread > 0 && <button className="text-btn" style={{ padding: 0 }} onClick={() => void markAllRead()}>Mark all read</button>}
           </div>
+          <div className="bell-list">
           {items.length === 0 ? (
-            <p className="muted-text">All clear. Budget, bill, goal and low-balance alerts will appear here.</p>
+            <p className="muted-text" style={{ margin: 0 }}>All clear. Budget, bill, goal and low-balance alerts will appear here.</p>
           ) : items.map((n) => (
             <div key={n.key} className={`notice tone-${n.tone} ${n.read ? 'read' : ''}`}>
               <button className="notice-main" onClick={() => openNotice(n)}>
                 <b>{n.title}</b>
                 <small>{n.body}</small>
               </button>
-              <button className="icon-btn" aria-label="Dismiss notification" onClick={() => void dismiss(n.key)}>
+              <button className="icon-btn notice-dismiss" aria-label="Dismiss notification" onClick={() => void dismiss(n.key)}>
                 <Icon name="x" size={14} />
               </button>
             </div>
           ))}
+          </div>
         </div>
       )}
     </div>

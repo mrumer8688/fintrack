@@ -17,7 +17,9 @@ export interface Settings {
   name: string; email: string; currency: string; theme: 'light' | 'dark' | string;
   notifications: { billReminders: boolean; budgetAlerts: boolean; weeklySummary: boolean; };
 }
+export interface PeriodInfo { id: string; label: string; from: string; to: string; seriesMonths: number; }
 export interface DashboardData {
+  period?: PeriodInfo;
   totalBalance: number;
   month: { income: number; expenses: number; saved: number };
   accounts: Account[]; recentTransactions: Transaction[];
@@ -26,6 +28,7 @@ export interface DashboardData {
   categoryBreakdown: { category: string; amount: number; percent: number; color: string }[];
 }
 export interface ReportsData {
+  period?: PeriodInfo | null;
   series: { month: string; label: string; income: number; expenses: number; saved: number }[];
   categories: { category: string; amount: number; percent: number }[];
   topMerchants: { name: string; amount: number; count: number }[];
