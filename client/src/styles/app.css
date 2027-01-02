@@ -2020,3 +2020,36 @@ button.receipt-upload:hover:not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   .page .card, .page .card:hover, .page .card:active { transform: none; transition: none; }
 }
+
+/* ===== Smooth modal opening (receipt + all modals) =====
+   Portal-rendered fixed overlay, fade + slight scale only (transform/
+   opacity), no size expansion, no layout shift, no blur over text. */
+@keyframes modal-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modal-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes modal-pop-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(.97); }
+}
+.modal-backdrop {
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; overscroll-behavior: contain;
+  animation: modal-fade-in .2s ease both !important;
+}
+.modal-backdrop.closing { animation: modal-fade-out .16s ease both !important; }
+.modal-backdrop .modal {
+  animation: modal-pop-in .2s cubic-bezier(.22,1,.36,1) both !important;
+  will-change: transform, opacity;
+}
+.modal-backdrop .modal.closing { animation: modal-pop-out .16s ease both !important; }
+/* Reserve space so the receipt photo never expands the modal as it loads */
+.receipt-full { min-height: min(46dvh, 420px); justify-content: center; }
+.receipt-full img { animation: modal-fade-in .18s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop, .modal-backdrop .modal,
+  .modal-backdrop.closing, .modal-backdrop .modal.closing,
+  .receipt-full img { animation: none !important; }
+}

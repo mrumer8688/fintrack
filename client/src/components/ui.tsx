@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { clampPct } from '../lib/format';
 import Icon from './icons';
 
@@ -38,21 +39,44 @@ export const useToast = () => useContext(ToastCtx);
 
 /* ---------- Modal & confirm ---------- */
 export function Modal({ title, onClose, children, wide, className }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+  const [closing, setClosing] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const close = useCallback(() => {
+    if (timer.current) return;
+    setClosing(true);
+    timer.current = window.setTimeout(onClose, 160);
   }, [onClose]);
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}`} role="dialog" aria-modal="true" aria-label={title}>
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', h);
+    // Scroll lock without scrollbar jump: compensate for the scrollbar
+    // width so the page behind does not shift sideways.
+    const sw = window.innerWidth - document.documentElement.clientWidth;
+    const prevOverflow = document.body.style.overflow;
+    const prevPadding = document.body.style.paddingRight;
+    document.body.style.overflow = 'hidden';
+    if (sw > 0) document.body.style.paddingRight = `${sw}px`;
+    return () => {
+      window.removeEventListener('keydown', h);
+      document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPadding;
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [close]);
+  // Portal to <body>: a transformed card ancestor would otherwise become
+  // the containing block for position:fixed, making the overlay expand
+  // inside the card instead of covering the screen.
+  return createPortal(
+    <div className={`modal-backdrop${closing ? ' closing' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button>
+          <button className="icon-btn" onClick={close} aria-label="Close"><Icon name="x" size={18} /></button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
