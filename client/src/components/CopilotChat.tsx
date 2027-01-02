@@ -60,14 +60,19 @@ export default function CopilotChat() {
       const apiErr = err as ApiError;
       if (apiErr.code === 'AI_NOT_CONFIGURED' || apiErr.status === 503) {
         setSetupNeeded(true);
-      } else if (apiErr.code === 'AI_KEY_INVALID') {
-        setError('The AI key looks wrong. Please check the GEMINI_API_KEY in Vercel and redeploy, then ask again.');
-      } else if (apiErr.code === 'AI_QUOTA_EXCEEDED') {
-        setError('The free AI limit is reached for now. Please wait a little and ask again.');
-      } else if (apiErr.code === 'AI_UNAVAILABLE') {
-        setError('The AI service is busy right now. Please try again in a moment.');
       } else {
-        setError(apiErr.message || 'Something went wrong. Please try again.');
+        // Server message already carries a safe status tag, e.g.
+        // "(error 503 UNAVAILABLE)" — keep it visible for a screenshot.
+        const base =
+          apiErr.message ||
+          (apiErr.code === 'AI_UNAVAILABLE'
+            ? 'The AI service is busy right now. Please try again in a moment.'
+            : 'Something went wrong. Please try again.');
+        const tag =
+          apiErr.httpStatus && !base.includes(`error ${apiErr.httpStatus}`)
+            ? ` (error ${apiErr.httpStatus}${apiErr.providerStatus ? ` ${apiErr.providerStatus}` : ''})`
+            : '';
+        setError(`${base}${tag} If it keeps happening, please screenshot this message.`);
       }
     } finally {
       setSending(false);
@@ -90,7 +95,7 @@ export default function CopilotChat() {
           <b>AI Copilot is not switched on yet.</b>
           <p>
             It needs a free Google Gemini API key on the server
-            (<code>GEMINI_API_KEY</code> in the Vercel environment settings).
+            (<code>GEMINI_API_KEY</code> or <code>GROQ_API_KEY</code> in the Vercel environment settings).
             Once that key is added and the site redeploys, ask again and I will
             answer from your real data. Nothing is faked in the meantime.
           </p>

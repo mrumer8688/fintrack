@@ -33,8 +33,14 @@ import {
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 /** Tried in order when a model is missing/overloaded/quota-blocked. */
 export const GEMINI_MODEL_FALLBACKS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
-const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-const TIMEOUT_MS = 25_000;
+/** Older models also tried on the stable v1 endpoint after v1beta 400/404. */
+export const GEMINI_V1_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
+const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+/** Per-attempt timeout; the whole chain is bounded by DEADLINE_MS. */
+const TIMEOUT_MS = 8_000;
+const DEADLINE_MS = 18_000;
 
 export function geminiApiKey(): string {
   // Tolerate accidental surrounding quotes from env pasting.
@@ -52,7 +58,21 @@ export function geminiModel(): string {
 
 function geminiBaseUrl(): string {
   // Overridable for tests (local mock) — production uses Google.
-  return (process.env.GEMINI_API_BASE_URL ?? '').trim() || DEFAULT_BASE_URL;
+  // Accept a base with or without a trailing /v1beta or /v1.
+  const raw = (process.env.GEMINI_API_BASE_URL ?? '').trim() || DEFAULT_BASE_URL;
+  return raw.replace(/\/+$/, '').replace(/\/(v1beta|v1)$/, '');
+}
+
+export function groqApiKey(): string {
+  return (process.env.GROQ_API_KEY ?? '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
+export function copilotConfigured(): boolean {
+  return Boolean(geminiApiKey() || groqApiKey());
+}
+
+function groqBaseUrl(): string {
+  return ((process.env.GROQ_API_BASE_URL ?? '').trim() || DEFAULT_GROQ_BASE_URL).replace(/\/+$/, '');
 }
 
 type Doc = Record<string, any>;
@@ -156,34 +176,47 @@ export type CopilotErrorCode =
 
 export class CopilotProviderError extends Error {
   code: CopilotErrorCode;
-  constructor(message: string, code: CopilotErrorCode = 'AI_PROVIDER_ERROR') {
+  /** Safe diagnostics for the UI: HTTP status + provider status enum only. */
+  httpStatus?: number;
+  providerStatus?: string;
+  constructor(
+    message: string,
+    code: CopilotErrorCode = 'AI_PROVIDER_ERROR',
+    diagnostics: { httpStatus?: number; providerStatus?: string } = {},
+  ) {
     super(message);
     this.code = code;
+    this.httpStatus = diagnostics.httpStatus;
+    // Only ever surface a plain enum-like token, never free text.
+    this.providerStatus = /^[A-Z][A-Z_]{0,40}$/.test(diagnostics.providerStatus ?? '')
+      ? diagnostics.providerStatus
+      : undefined;
   }
 }
 
 /**
- * Normalise chat history for Gemini: contents must start with role
- * "user" and alternate user/model. Failed turns leave consecutive
- * user messages in the client history — merge those into one turn
- * instead of letting the provider reject the request.
+ * Most-compatible Gemini payload: ONE user content whose single text
+ * part carries the instructions, the grounded summary, the recent
+ * conversation as plain text, and the question. No systemInstruction,
+ * no generationConfig (thinkingConfig etc.) — those extra fields are
+ * the ones some models/keys reject with a bare 400/500.
  */
+export function buildMinimalPrompt(summary: unknown, message: string, history: CopilotTurn[]): string {
+  const transcript = history
+    .map((t) => `${t.role === 'assistant' ? 'Copilot' : 'User'}: ${t.text}`)
+    .join('\n');
+  return [
+    SYSTEM_PROMPT,
+    '',
+    `My FinTrack summary (JSON):\n${JSON.stringify(summary)}`,
+    ...(transcript ? ['', `Recent conversation:\n${transcript}`] : []),
+    '',
+    `My question: ${message}`,
+  ].join('\n');
+}
+
 export function buildContents(summary: unknown, message: string, history: CopilotTurn[]) {
-  const turns: Array<{ role: 'user' | 'model'; text: string }> = [];
-  for (const turn of history) {
-    const role = turn.role === 'assistant' ? 'model' : 'user';
-    if (turns.length === 0 && role === 'model') continue; // must start with user
-    const last = turns[turns.length - 1];
-    if (last && last.role === role) last.text += `\n${turn.text}`;
-    else turns.push({ role, text: turn.text });
-  }
-  const question =
-    `My FinTrack summary (JSON):\n${JSON.stringify(summary)}\n\n` +
-    `My question: ${message}`;
-  const last = turns[turns.length - 1];
-  if (last && last.role === 'user') last.text += `\n\n${question}`;
-  else turns.push({ role: 'user', text: question });
-  return turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] }));
+  return [{ role: 'user', parts: [{ text: buildMinimalPrompt(summary, message, history) }] }];
 }
 
 function sanitized(text: string, apiKey: string): string {
@@ -194,57 +227,60 @@ interface ProviderFailure {
   status: number;
   providerStatus: string;
   providerMessage: string;
-  retryableWithNextModel: boolean;
+  keyInvalid: boolean;
   error: CopilotProviderError;
 }
 
-function classifyFailure(status: number, data: Doc, apiKey: string): ProviderFailure {
-  const providerStatus = String(data?.error?.status ?? '');
+function classifyFailure(status: number, data: Doc, apiKey: string, provider = 'Gemini'): ProviderFailure {
+  const providerStatus = String(data?.error?.status ?? data?.error?.code ?? '');
   const providerMessage = sanitized(String(data?.error?.message ?? ''), apiKey);
   const detail = `${providerStatus} ${providerMessage}`;
-  const modelMissing =
-    status === 404 || (status === 400 && /model|not found|not supported/i.test(detail));
   const keyInvalid =
-    status === 401 || status === 403 || /API_KEY_INVALID|api key not valid/i.test(detail);
+    status === 401 || status === 403 || /API_KEY_INVALID|api key not valid|invalid_api_key/i.test(detail);
+  const diag = { httpStatus: status, providerStatus };
+  const tag = ` (error ${status}${/^[A-Z][A-Z_]{0,40}$/.test(providerStatus) ? ` ${providerStatus}` : ''})`;
 
   let error: CopilotProviderError;
   if (keyInvalid) {
     error = new CopilotProviderError(
-      'The AI key looks wrong or the AI service is not switched on for it. Please check the GEMINI_API_KEY in Vercel, then redeploy.',
+      `The AI key looks wrong or the AI service is not switched on for it${tag}. Please check the ${provider === 'Groq' ? 'GROQ_API_KEY' : 'GEMINI_API_KEY'} in Vercel, then redeploy.`,
       'AI_KEY_INVALID',
+      diag,
     );
   } else if (status === 429) {
     error = new CopilotProviderError(
-      'The free AI limit is reached for now. Please wait a little and ask again.',
+      `The free AI limit is reached for now${tag}. Please wait a little and ask again.`,
       'AI_QUOTA_EXCEEDED',
+      diag,
     );
-  } else if (status === 503 || status >= 500) {
+  } else if (status >= 500) {
     error = new CopilotProviderError(
-      'The AI service is busy right now. Please try again in a moment.',
+      `The AI service is busy right now${tag}. Please try again in a moment.`,
       'AI_UNAVAILABLE',
+      diag,
     );
   } else {
     error = new CopilotProviderError(
-      'The AI service could not answer right now. Please try again in a moment.',
+      `The AI service could not answer right now${tag}. Please try again in a moment.`,
       'AI_PROVIDER_ERROR',
+      diag,
     );
   }
-  return {
-    status,
-    providerStatus,
-    providerMessage,
-    // Never mask a bad key by trying other models; do fall through
-    // when this model is missing, overloaded, or out of free quota.
-    retryableWithNextModel: !keyInvalid && (modelMissing || status === 429 || status === 503),
-    error,
-  };
+  return { status, providerStatus, providerMessage, keyInvalid, error };
+}
+
+interface Attempt {
+  version: 'v1beta' | 'v1';
+  model: string;
 }
 
 /**
- * Calls Gemini generateContent, falling back through the model list
- * when a model is unavailable. Throws CopilotProviderError (with a
- * distinct code) on failure. Diagnostics are logged server-side with
- * the key redacted — never returned to the browser.
+ * Calls Gemini generateContent with the minimal payload, falling back
+ * through models (v1beta), then the stable v1 endpoint for older
+ * models when v1beta answered 400/404. Any non-auth failure moves to
+ * the next attempt; a bad key stops immediately. Bounded by a total
+ * deadline so the chat never hangs. Diagnostics are logged server-side
+ * with the key redacted; only status + enum reach the browser.
  */
 export async function askGemini(
   summary: unknown,
@@ -252,31 +288,31 @@ export async function askGemini(
   history: CopilotTurn[],
 ): Promise<{ reply: string; model: string }> {
   const apiKey = geminiApiKey();
-  const contents = buildContents(summary, message, history);
-  const models = geminiModels();
+  const body = JSON.stringify({ contents: buildContents(summary, message, history) });
+  const attempts: Attempt[] = geminiModels().map((model) => ({ version: 'v1beta' as const, model }));
+  const deadline = Date.now() + DEADLINE_MS;
   let lastError: CopilotProviderError | null = null;
+  let sawBadRequestOrMissing = false;
+  let v1Queued = false;
 
-  for (const model of models) {
+  for (let i = 0; i < attempts.length; i += 1) {
+    const { version, model } = attempts[i];
+    const remaining = deadline - Date.now();
+    if (remaining <= 500) break;
     let res: Response;
     try {
-      res = await fetch(`${geminiBaseUrl()}/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents,
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 1024,
-            // 2.5 Flash "thinking" can eat the whole output budget and
-            // return empty text; this chat does not need it.
-            ...(model.includes('2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-          },
-        }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      res = await fetch(
+        `${geminiBaseUrl()}/${version}/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body,
+          signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, remaining)),
+        },
+      );
     } catch (err) {
       console.error('[copilot] provider unreachable', {
+        version,
         model,
         error: sanitized(err instanceof Error ? err.message : String(err), apiKey),
       });
@@ -291,21 +327,33 @@ export async function askGemini(
     if (!res.ok) {
       const failure = classifyFailure(res.status, data, apiKey);
       console.error('[copilot] provider error', {
+        version,
         model,
         status: failure.status,
         providerStatus: failure.providerStatus,
         providerMessage: failure.providerMessage,
       });
       lastError = failure.error;
-      if (failure.retryableWithNextModel) continue;
-      throw failure.error;
+      if (failure.keyInvalid) throw failure.error;
+      if (res.status === 400 || res.status === 404) sawBadRequestOrMissing = true;
+      // Queue the stable-endpoint attempts once, after v1beta models.
+      if (sawBadRequestOrMissing && !v1Queued && i === attempts.length - 1) {
+        v1Queued = true;
+        for (const m of GEMINI_V1_MODELS) attempts.push({ version: 'v1', model: m });
+      }
+      continue;
     }
 
     const parts = data?.candidates?.[0]?.content?.parts as Array<{ text?: string }> | undefined;
-    const text = (parts ?? []).map((part) => part.text ?? '').join('').trim();
+    const text = (parts ?? [])
+      .filter((part: any) => !part?.thought)
+      .map((part) => part.text ?? '')
+      .join('')
+      .trim();
     if (text) return { reply: text, model };
 
     console.error('[copilot] empty provider answer', {
+      version,
       model,
       finishReason: String(data?.candidates?.[0]?.finishReason ?? ''),
       blockReason: String(data?.promptFeedback?.blockReason ?? ''),
@@ -314,8 +362,84 @@ export async function askGemini(
       'The AI service returned an empty answer. Please try asking again.',
       'AI_PROVIDER_ERROR',
     );
-    // An empty answer may be model-specific; try the next model.
   }
 
   throw lastError ?? new CopilotProviderError('The AI service could not answer right now. Please try again in a moment.');
+}
+
+/**
+ * Optional free fallback provider: Groq chat completions. Only used
+ * when GROQ_API_KEY is set on the server — never required.
+ */
+export async function askGroq(
+  summary: unknown,
+  message: string,
+  history: CopilotTurn[],
+): Promise<{ reply: string; model: string }> {
+  const apiKey = groqApiKey();
+  const model = (process.env.GROQ_MODEL ?? '').trim() || DEFAULT_GROQ_MODEL;
+  let res: Response;
+  try {
+    res = await fetch(`${groqBaseUrl()}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          ...history.map((t) => ({ role: t.role, content: t.text })),
+          {
+            role: 'user',
+            content: `My FinTrack summary (JSON):\n${JSON.stringify(summary)}\n\nMy question: ${message}`,
+          },
+        ],
+        temperature: 0.4,
+        max_tokens: 800,
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    console.error('[copilot] groq unreachable', {
+      error: sanitized(err instanceof Error ? err.message : String(err), apiKey),
+    });
+    throw new CopilotProviderError('Could not reach the AI service. Please try again in a moment.', 'AI_UNAVAILABLE');
+  }
+  const data = (await res.json().catch(() => ({}))) as Doc;
+  if (!res.ok) {
+    const failure = classifyFailure(res.status, data, apiKey, 'Groq');
+    console.error('[copilot] groq error', {
+      model,
+      status: failure.status,
+      providerStatus: failure.providerStatus,
+      providerMessage: failure.providerMessage,
+    });
+    throw failure.error;
+  }
+  const text = String(data?.choices?.[0]?.message?.content ?? '').trim();
+  if (!text) {
+    throw new CopilotProviderError('The AI service returned an empty answer. Please try asking again.', 'AI_PROVIDER_ERROR');
+  }
+  return { reply: text, model };
+}
+
+/**
+ * Gemini first (when its key is set); if it fails for any reason and
+ * a Groq key is configured, Groq answers instead. With only a Groq
+ * key, Groq is used directly.
+ */
+export async function askCopilot(
+  summary: unknown,
+  message: string,
+  history: CopilotTurn[],
+): Promise<{ reply: string; model: string }> {
+  if (!geminiApiKey()) return askGroq(summary, message, history);
+  try {
+    return await askGemini(summary, message, history);
+  } catch (err) {
+    if (!groqApiKey()) throw err;
+    console.error('[copilot] gemini failed, falling back to groq', {
+      code: err instanceof CopilotProviderError ? err.code : 'unknown',
+    });
+    return askGroq(summary, message, history);
+  }
 }

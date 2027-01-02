@@ -27,9 +27,14 @@ async function main(): Promise<void> {
   // Start with NO key configured, whatever the shell/.env says.
   delete process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_MODEL;
+  delete process.env.GROQ_API_KEY;
+  delete process.env.GROQ_MODEL;
 
   // Mock Gemini: captures the request, replies like generateContent.
-  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' = 'ok';
+  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' | 'v1betaBad' | 'geminiDownGroqOk' = 'ok';
+  const calledUrls: string[] = [];
+  let groqBody: any = null;
+  let groqAuth = '';
   const calledModels: string[] = [];
   let lastUrl = '';
   let lastHeaders: Record<string, unknown> = {};
@@ -39,13 +44,27 @@ async function main(): Promise<void> {
     req.on('data', (chunk) => { raw += chunk; });
     req.on('end', () => {
       lastUrl = req.url ?? '';
+      calledUrls.push(lastUrl);
       lastHeaders = req.headers;
       lastBody = JSON.parse(raw || '{}');
+      if ((req.url ?? '').includes('/chat/completions')) {
+        groqBody = lastBody;
+        groqAuth = String(req.headers.authorization ?? '');
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ choices: [{ message: { content: 'Groq answer: Food was your top category.' } }] }));
+        return;
+      }
       const modelMatch = /models\/([^:]+):generateContent/.exec(req.url ?? '');
       const calledModel = modelMatch ? decodeURIComponent(modelMatch[1]) : '';
       calledModels.push(calledModel);
       res.setHeader('Content-Type', 'application/json');
-      if (mockMode === 'model404' && calledModel === 'gemini-2.5-flash') {
+      if (mockMode === 'v1betaBad' && (req.url ?? '').startsWith('/v1beta/')) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: 'bad request shape' } }));
+      } else if (mockMode === 'geminiDownGroqOk') {
+        res.statusCode = 500;
+        res.end(JSON.stringify({ error: { status: 'INTERNAL', message: 'mock gemini down' } }));
+      } else if (mockMode === 'model404' && calledModel === 'gemini-2.5-flash') {
         res.statusCode = 404;
         res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.5-flash is not found for API version v1beta' } }));
       } else if (mockMode === 'keyInvalid') {
@@ -59,7 +78,7 @@ async function main(): Promise<void> {
         res.end(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'model overloaded' } }));
       } else if (mockMode === 'error') {
         res.statusCode = 500;
-        res.end(JSON.stringify({ error: { message: 'mock provider failure' } }));
+        res.end(JSON.stringify({ error: { status: 'INTERNAL', message: 'mock provider failure' } }));
       } else if (mockMode === 'empty') {
         res.end(JSON.stringify({ candidates: [{ content: { parts: [] } }] }));
       } else {
@@ -135,7 +154,9 @@ async function main(): Promise<void> {
     check('summary contains user income', promptText.includes('100000'));
     check('summary contains category + merchant', promptText.includes('Food') && promptText.includes('Cafe Aroma'));
     check('summary contains budget, goal, bill', promptText.includes('Umrah') && promptText.includes('Electricity'));
-    check('history forwarded as turns', lastBody.contents.length === 3 && lastBody.contents[1].role === 'model');
+    check('minimal payload: single user content', lastBody.contents.length === 1 && lastBody.contents[0].role === 'user' && lastBody.contents[0].parts.length === 1);
+    check('history included as transcript text', promptText.includes('User: Hello') && promptText.includes('Copilot: Hello! Ask me anything.'));
+    check('no systemInstruction/generationConfig fields', !('systemInstruction' in lastBody) && !('generationConfig' in lastBody));
     check('question forwarded', promptText.includes('Where did most of my money go?'));
 
     /* User scope: B's summary has none of A's data */
@@ -148,7 +169,8 @@ async function main(): Promise<void> {
     mockMode = 'error';
     const providerError = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
     check('provider error -> 502 friendly', providerError.status === 502 && providerError.json.code === 'AI_UNAVAILABLE');
-    check('provider detail not leaked', !JSON.stringify(providerError.json).includes('mock provider failure'));
+check('provider detail not leaked', !JSON.stringify(providerError.json).includes('mock provider failure'));
+    check('safe diagnostics surfaced (status + enum)', providerError.json.httpStatus === 500 && providerError.json.providerStatus === 'INTERNAL' && providerError.json.message.includes('error 500 INTERNAL'));
     mockMode = 'empty';
     check('empty provider answer -> 502', (await req('POST', '/copilot', tokenA, { message: 'Hi?' })).status === 502);
     mockMode = 'ok';
@@ -183,11 +205,33 @@ async function main(): Promise<void> {
       message: 'Why did my expenses increase this month?',
       history: [{ role: 'user', text: 'hello' }],
     });
-    const roles = (lastBody.contents as any[]).map((c) => c.role);
-    check('consecutive user history merged, starts with user', merged.status === 200 && roles.join(',') === 'user', roles.join(','));
-    check('merged turn keeps hello + question', JSON.stringify(lastBody).includes('hello') && JSON.stringify(lastBody).includes('Why did my expenses increase'));
-    check('payload has systemInstruction + generationConfig', !!lastBody.systemInstruction?.parts?.[0]?.text && lastBody.generationConfig?.maxOutputTokens === 1024);
-    check('2.5 model disables thinking budget', lastBody.generationConfig?.thinkingConfig?.thinkingBudget === 0);
+check('single-turn minimal payload with history', merged.status === 200 && lastBody.contents.length === 1);
+    check('prompt keeps hello + question + grounding', JSON.stringify(lastBody).includes('hello') && JSON.stringify(lastBody).includes('Why did my expenses increase') && JSON.stringify(lastBody).includes('Answer ONLY from'));
+
+    /* v1beta 400 on every model -> stable v1 endpoint answers */
+    mockMode = 'v1betaBad'; calledUrls.length = 0; calledModels.length = 0;
+    const v1 = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('v1 fallback answers after v1beta 400s', v1.status === 200 && v1.json.model === 'gemini-2.0-flash', calledUrls.join(' '));
+    check('v1 endpoint used for older model', calledUrls.some((u) => u === '/v1/models/gemini-2.0-flash:generateContent'));
+    mockMode = 'ok';
+
+    /* Groq fallback: Gemini down + GROQ_API_KEY set -> Groq answers */
+    process.env.GROQ_API_KEY = 'groq-test-key';
+    process.env.GROQ_API_BASE_URL = `http://127.0.0.1:${mockPort}/openai/v1`;
+    mockMode = 'geminiDownGroqOk';
+    const groq = await req('POST', '/copilot', tokenA, { message: 'Where did most of my money go?' });
+    check('groq fallback answers when gemini fails', groq.status === 200 && groq.json.reply.includes('Groq answer'), JSON.stringify(groq.json));
+    check('groq model + bearer auth', groq.json.model === 'llama-3.3-70b-versatile' && groqAuth === 'Bearer groq-test-key');
+    check('groq payload grounded', JSON.stringify(groqBody).includes('Cafe Aroma') && groqBody.messages[0].role === 'system');
+    mockMode = 'ok';
+
+    /* Groq-only configuration (no Gemini key) also works */
+    delete process.env.GEMINI_API_KEY;
+    const groqOnly = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('groq-only config answers (no 503)', groqOnly.status === 200 && groqOnly.json.reply.includes('Groq answer'));
+    delete process.env.GROQ_API_KEY;
+    delete process.env.GROQ_API_BASE_URL;
+    process.env.GEMINI_API_KEY = 'test-key-not-real';
 
     /* Model override via env */
     process.env.GEMINI_MODEL = 'gemini-test-model';

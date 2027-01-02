@@ -4,10 +4,10 @@ import { requireAuth } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
 import { handler, parseBody } from '../lib/finance';
 import {
-  askGemini,
+  askCopilot,
   buildCopilotSummary,
   CopilotProviderError,
-  geminiApiKey,
+  copilotConfigured,
 } from '../lib/copilot';
 
 /**
@@ -44,22 +44,28 @@ router.post(
     const body = parseBody(copilotSchema, req.body, res);
     if (!body) return;
 
-    if (!geminiApiKey()) {
+    if (!copilotConfigured()) {
       res.status(503).json({
         code: 'AI_NOT_CONFIGURED',
         message:
-          'The AI Copilot is not switched on yet. Add a free GEMINI_API_KEY in the server environment to activate it.',
+          'The AI Copilot is not switched on yet. Add a free GEMINI_API_KEY (or GROQ_API_KEY) in the server environment to activate it.',
       });
       return;
     }
 
     const summary = await buildCopilotSummary(req.userId!);
     try {
-      const { reply, model } = await askGemini(summary, body.message, body.history);
+      const { reply, model } = await askCopilot(summary, body.message, body.history);
       res.json({ reply, model });
     } catch (err) {
       if (err instanceof CopilotProviderError) {
-        res.status(502).json({ code: err.code, message: err.message });
+        res.status(502).json({
+          code: err.code,
+          message: err.message,
+          // Safe diagnostics only: status + enum, never provider text.
+          ...(err.httpStatus ? { httpStatus: err.httpStatus } : {}),
+          ...(err.providerStatus ? { providerStatus: err.providerStatus } : {}),
+        });
         return;
       }
       throw err;

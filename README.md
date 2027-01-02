@@ -179,7 +179,7 @@ plus `npm run test:auth` and `npm run test:db`; `cd client && npm run build`.
 6. Go live: GitHub + Vercel (frontend) + Render (API) — only with approval
 7. Portfolio entry + case study — only with approval
 
-## AI Copilot (real, Google Gemini)
+## AI Copilot (real, Google Gemini + optional Groq fallback)
 
 The Insights screen has a real AI Copilot chat. `POST /api/copilot`
 (authenticated, user-scoped, rate-limited) builds a compact summary of
@@ -203,7 +203,15 @@ To switch it on (free, no card):
    Live: in the Vercel project, open **Settings → Environment Variables**,
    add `GEMINI_API_KEY` with the key as the value, then redeploy.
 3. Optional: set `GEMINI_MODEL` to override the default model
-   (`gemini-2.5-flash`, free tier).
+   (`gemini-2.5-flash`, free tier). The server tries fallback models
+   and the stable v1 endpoint automatically, with a minimal request
+   payload for maximum compatibility.
+4. Optional free fallback: create a Groq key at
+   https://console.groq.com (API Keys, no card for the free tier) and
+   set `GROQ_API_KEY` in the same place. If Gemini fails, Groq
+   (`llama-3.3-70b-versatile`, override with `GROQ_MODEL`) answers
+   instead. Either key alone also works; neither is ever required
+   beyond one of them. Keys stay server-only — never in chat.
 
 Verify locally without a real key: `cd server && npm run test:copilot`
 runs the endpoint against in-memory MongoDB and a local mock Gemini
