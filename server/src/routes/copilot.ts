@@ -8,7 +8,6 @@ import {
   buildCopilotSummary,
   CopilotProviderError,
   geminiApiKey,
-  geminiModel,
 } from '../lib/copilot';
 
 /**
@@ -56,11 +55,11 @@ router.post(
 
     const summary = await buildCopilotSummary(req.userId!);
     try {
-      const reply = await askGemini(summary, body.message, body.history);
-      res.json({ reply, model: geminiModel() });
+      const { reply, model } = await askGemini(summary, body.message, body.history);
+      res.json({ reply, model });
     } catch (err) {
       if (err instanceof CopilotProviderError) {
-        res.status(502).json({ code: 'AI_PROVIDER_ERROR', message: err.message });
+        res.status(502).json({ code: err.code, message: err.message });
         return;
       }
       throw err;

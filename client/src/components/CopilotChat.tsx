@@ -60,6 +60,12 @@ export default function CopilotChat() {
       const apiErr = err as ApiError;
       if (apiErr.code === 'AI_NOT_CONFIGURED' || apiErr.status === 503) {
         setSetupNeeded(true);
+      } else if (apiErr.code === 'AI_KEY_INVALID') {
+        setError('The AI key looks wrong. Please check the GEMINI_API_KEY in Vercel and redeploy, then ask again.');
+      } else if (apiErr.code === 'AI_QUOTA_EXCEEDED') {
+        setError('The free AI limit is reached for now. Please wait a little and ask again.');
+      } else if (apiErr.code === 'AI_UNAVAILABLE') {
+        setError('The AI service is busy right now. Please try again in a moment.');
       } else {
         setError(apiErr.message || 'Something went wrong. Please try again.');
       }

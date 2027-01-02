@@ -31,11 +31,19 @@ import {
  */
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+/** Tried in order when a model is missing/overloaded/quota-blocked. */
+export const GEMINI_MODEL_FALLBACKS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const TIMEOUT_MS = 25_000;
 
 export function geminiApiKey(): string {
-  return (process.env.GEMINI_API_KEY ?? '').trim();
+  // Tolerate accidental surrounding quotes from env pasting.
+  return (process.env.GEMINI_API_KEY ?? '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
+export function geminiModels(): string[] {
+  const preferred = (process.env.GEMINI_MODEL ?? '').trim();
+  return [...new Set([preferred, ...GEMINI_MODEL_FALLBACKS].filter(Boolean))];
 }
 
 export function geminiModel(): string {
@@ -140,63 +148,174 @@ const SYSTEM_PROMPT = [
   'Label any projection or estimate as an estimate. This is general budgeting guidance, not professional financial advice — add that reminder only when giving advice about saving, investing or borrowing.',
 ].join(' ');
 
-export class CopilotProviderError extends Error {}
+export type CopilotErrorCode =
+  | 'AI_KEY_INVALID'
+  | 'AI_QUOTA_EXCEEDED'
+  | 'AI_UNAVAILABLE'
+  | 'AI_PROVIDER_ERROR';
 
-/** Calls Gemini generateContent. Throws CopilotProviderError on any failure. */
+export class CopilotProviderError extends Error {
+  code: CopilotErrorCode;
+  constructor(message: string, code: CopilotErrorCode = 'AI_PROVIDER_ERROR') {
+    super(message);
+    this.code = code;
+  }
+}
+
+/**
+ * Normalise chat history for Gemini: contents must start with role
+ * "user" and alternate user/model. Failed turns leave consecutive
+ * user messages in the client history — merge those into one turn
+ * instead of letting the provider reject the request.
+ */
+export function buildContents(summary: unknown, message: string, history: CopilotTurn[]) {
+  const turns: Array<{ role: 'user' | 'model'; text: string }> = [];
+  for (const turn of history) {
+    const role = turn.role === 'assistant' ? 'model' : 'user';
+    if (turns.length === 0 && role === 'model') continue; // must start with user
+    const last = turns[turns.length - 1];
+    if (last && last.role === role) last.text += `\n${turn.text}`;
+    else turns.push({ role, text: turn.text });
+  }
+  const question =
+    `My FinTrack summary (JSON):\n${JSON.stringify(summary)}\n\n` +
+    `My question: ${message}`;
+  const last = turns[turns.length - 1];
+  if (last && last.role === 'user') last.text += `\n\n${question}`;
+  else turns.push({ role: 'user', text: question });
+  return turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] }));
+}
+
+function sanitized(text: string, apiKey: string): string {
+  return (apiKey ? text.split(apiKey).join('[redacted]') : text).slice(0, 300);
+}
+
+interface ProviderFailure {
+  status: number;
+  providerStatus: string;
+  providerMessage: string;
+  retryableWithNextModel: boolean;
+  error: CopilotProviderError;
+}
+
+function classifyFailure(status: number, data: Doc, apiKey: string): ProviderFailure {
+  const providerStatus = String(data?.error?.status ?? '');
+  const providerMessage = sanitized(String(data?.error?.message ?? ''), apiKey);
+  const detail = `${providerStatus} ${providerMessage}`;
+  const modelMissing =
+    status === 404 || (status === 400 && /model|not found|not supported/i.test(detail));
+  const keyInvalid =
+    status === 401 || status === 403 || /API_KEY_INVALID|api key not valid/i.test(detail);
+
+  let error: CopilotProviderError;
+  if (keyInvalid) {
+    error = new CopilotProviderError(
+      'The AI key looks wrong or the AI service is not switched on for it. Please check the GEMINI_API_KEY in Vercel, then redeploy.',
+      'AI_KEY_INVALID',
+    );
+  } else if (status === 429) {
+    error = new CopilotProviderError(
+      'The free AI limit is reached for now. Please wait a little and ask again.',
+      'AI_QUOTA_EXCEEDED',
+    );
+  } else if (status === 503 || status >= 500) {
+    error = new CopilotProviderError(
+      'The AI service is busy right now. Please try again in a moment.',
+      'AI_UNAVAILABLE',
+    );
+  } else {
+    error = new CopilotProviderError(
+      'The AI service could not answer right now. Please try again in a moment.',
+      'AI_PROVIDER_ERROR',
+    );
+  }
+  return {
+    status,
+    providerStatus,
+    providerMessage,
+    // Never mask a bad key by trying other models; do fall through
+    // when this model is missing, overloaded, or out of free quota.
+    retryableWithNextModel: !keyInvalid && (modelMissing || status === 429 || status === 503),
+    error,
+  };
+}
+
+/**
+ * Calls Gemini generateContent, falling back through the model list
+ * when a model is unavailable. Throws CopilotProviderError (with a
+ * distinct code) on failure. Diagnostics are logged server-side with
+ * the key redacted — never returned to the browser.
+ */
 export async function askGemini(
   summary: unknown,
   message: string,
   history: CopilotTurn[],
-): Promise<string> {
+): Promise<{ reply: string; model: string }> {
   const apiKey = geminiApiKey();
-  const model = geminiModel();
-  const contents = [
-    ...history.map((turn) => ({
-      role: turn.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: turn.text }],
-    })),
-    {
-      role: 'user',
-      parts: [
-        {
-          text:
-            `My FinTrack summary (JSON):\n${JSON.stringify(summary)}\n\n` +
-            `My question: ${message}`,
-        },
-      ],
-    },
-  ];
+  const contents = buildContents(summary, message, history);
+  const models = geminiModels();
+  let lastError: CopilotProviderError | null = null;
 
-  let res: Response;
-  try {
-    res = await fetch(`${geminiBaseUrl()}/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+  for (const model of models) {
+    let res: Response;
+    try {
+      res = await fetch(`${geminiBaseUrl()}/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents,
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 1024,
+            // 2.5 Flash "thinking" can eat the whole output budget and
+            // return empty text; this chat does not need it.
+            ...(model.includes('2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+          },
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      console.error('[copilot] provider unreachable', {
+        model,
+        error: sanitized(err instanceof Error ? err.message : String(err), apiKey),
+      });
+      lastError = new CopilotProviderError(
+        'Could not reach the AI service. Please try again in a moment.',
+        'AI_UNAVAILABLE',
+      );
+      continue;
+    }
+
+    const data = (await res.json().catch(() => ({}))) as Doc;
+    if (!res.ok) {
+      const failure = classifyFailure(res.status, data, apiKey);
+      console.error('[copilot] provider error', {
+        model,
+        status: failure.status,
+        providerStatus: failure.providerStatus,
+        providerMessage: failure.providerMessage,
+      });
+      lastError = failure.error;
+      if (failure.retryableWithNextModel) continue;
+      throw failure.error;
+    }
+
+    const parts = data?.candidates?.[0]?.content?.parts as Array<{ text?: string }> | undefined;
+    const text = (parts ?? []).map((part) => part.text ?? '').join('').trim();
+    if (text) return { reply: text, model };
+
+    console.error('[copilot] empty provider answer', {
+      model,
+      finishReason: String(data?.candidates?.[0]?.finishReason ?? ''),
+      blockReason: String(data?.promptFeedback?.blockReason ?? ''),
     });
-  } catch {
-    throw new CopilotProviderError('Could not reach the AI service. Please try again in a moment.');
-  }
-
-  const data = (await res.json().catch(() => ({}))) as Doc;
-  if (!res.ok) {
-    // Never echo provider details (they can contain key/project info).
-    throw new CopilotProviderError(
-      res.status === 429
-        ? 'The AI service is busy right now (free limit reached). Please wait a minute and try again.'
-        : 'The AI service could not answer right now. Please try again in a moment.',
+    lastError = new CopilotProviderError(
+      'The AI service returned an empty answer. Please try asking again.',
+      'AI_PROVIDER_ERROR',
     );
+    // An empty answer may be model-specific; try the next model.
   }
 
-  const parts = data?.candidates?.[0]?.content?.parts as Array<{ text?: string }> | undefined;
-  const text = (parts ?? []).map((p) => p.text ?? '').join('').trim();
-  if (!text) {
-    throw new CopilotProviderError('The AI service returned an empty answer. Please try asking again.');
-  }
-  return text;
+  throw lastError ?? new CopilotProviderError('The AI service could not answer right now. Please try again in a moment.');
 }

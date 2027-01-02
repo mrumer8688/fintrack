@@ -29,7 +29,8 @@ async function main(): Promise<void> {
   delete process.env.GEMINI_MODEL;
 
   // Mock Gemini: captures the request, replies like generateContent.
-  let mockMode: 'ok' | 'error' | 'empty' = 'ok';
+  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' = 'ok';
+  const calledModels: string[] = [];
   let lastUrl = '';
   let lastHeaders: Record<string, unknown> = {};
   let lastBody: any = null;
@@ -40,8 +41,23 @@ async function main(): Promise<void> {
       lastUrl = req.url ?? '';
       lastHeaders = req.headers;
       lastBody = JSON.parse(raw || '{}');
+      const modelMatch = /models\/([^:]+):generateContent/.exec(req.url ?? '');
+      const calledModel = modelMatch ? decodeURIComponent(modelMatch[1]) : '';
+      calledModels.push(calledModel);
       res.setHeader('Content-Type', 'application/json');
-      if (mockMode === 'error') {
+      if (mockMode === 'model404' && calledModel === 'gemini-2.5-flash') {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.5-flash is not found for API version v1beta' } }));
+      } else if (mockMode === 'keyInvalid') {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: 'API key not valid. Please pass a valid API key. test-key-not-real' } }));
+      } else if (mockMode === 'quota') {
+        res.statusCode = 429;
+        res.end(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded' } }));
+      } else if (mockMode === 'overloadedOnce' && calledModel === 'gemini-2.5-flash') {
+        res.statusCode = 503;
+        res.end(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'model overloaded' } }));
+      } else if (mockMode === 'error') {
         res.statusCode = 500;
         res.end(JSON.stringify({ error: { message: 'mock provider failure' } }));
       } else if (mockMode === 'empty') {
@@ -131,11 +147,47 @@ async function main(): Promise<void> {
     /* Provider failures -> friendly 502, no provider detail leaked */
     mockMode = 'error';
     const providerError = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('provider error -> 502 friendly', providerError.status === 502 && providerError.json.code === 'AI_PROVIDER_ERROR');
+    check('provider error -> 502 friendly', providerError.status === 502 && providerError.json.code === 'AI_UNAVAILABLE');
     check('provider detail not leaked', !JSON.stringify(providerError.json).includes('mock provider failure'));
     mockMode = 'empty';
     check('empty provider answer -> 502', (await req('POST', '/copilot', tokenA, { message: 'Hi?' })).status === 502);
     mockMode = 'ok';
+
+    /* Fallback: first model 404 -> next model answers */
+    mockMode = 'model404'; calledModels.length = 0;
+    const fallback = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('model 404 falls back to next model', fallback.status === 200 && fallback.json.model === 'gemini-2.0-flash', calledModels.join(','));
+    check('fallback tried models in order', calledModels.join(',') === 'gemini-2.5-flash,gemini-2.0-flash');
+
+    /* Fallback: first model overloaded 503 -> next model answers */
+    mockMode = 'overloadedOnce'; calledModels.length = 0;
+    const overloaded = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.0-flash');
+
+    /* Invalid key: distinct code, no fallback masking, no key leaked */
+    mockMode = 'keyInvalid'; calledModels.length = 0;
+    const badKey = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('invalid key -> AI_KEY_INVALID', badKey.status === 502 && badKey.json.code === 'AI_KEY_INVALID');
+    check('invalid key does not try other models', calledModels.length === 1);
+    check('key not leaked in error', !JSON.stringify(badKey.json).includes('test-key-not-real'));
+
+    /* Quota on every model: distinct code */
+    mockMode = 'quota'; calledModels.length = 0;
+    const quota = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('quota -> AI_QUOTA_EXCEEDED', quota.status === 502 && quota.json.code === 'AI_QUOTA_EXCEEDED');
+    check('quota tried fallback models first', calledModels.length === 3, calledModels.join(','));
+    mockMode = 'ok';
+
+    /* History repair: consecutive user turns (failed first ask) merge */
+    const merged = await req('POST', '/copilot', tokenA, {
+      message: 'Why did my expenses increase this month?',
+      history: [{ role: 'user', text: 'hello' }],
+    });
+    const roles = (lastBody.contents as any[]).map((c) => c.role);
+    check('consecutive user history merged, starts with user', merged.status === 200 && roles.join(',') === 'user', roles.join(','));
+    check('merged turn keeps hello + question', JSON.stringify(lastBody).includes('hello') && JSON.stringify(lastBody).includes('Why did my expenses increase'));
+    check('payload has systemInstruction + generationConfig', !!lastBody.systemInstruction?.parts?.[0]?.text && lastBody.generationConfig?.maxOutputTokens === 1024);
+    check('2.5 model disables thinking budget', lastBody.generationConfig?.thinkingConfig?.thinkingBudget === 0);
 
     /* Model override via env */
     process.env.GEMINI_MODEL = 'gemini-test-model';
