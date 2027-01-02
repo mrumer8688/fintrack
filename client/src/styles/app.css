@@ -2136,3 +2136,47 @@ button.receipt-upload:hover:not(:disabled) {
   .totals-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .totals-strip > .stat-card { min-height: 104px; padding: 15px; }
 }
+
+/* Filter/form controls: normal rounded shape (not square, not full pill),
+   soft cream/amber border — never black. The filter-grid inputs were
+   missing from the base input styles, so they fell back to the browser's
+   square dark-bordered default. Alignment/heights unchanged. */
+.field input, .field select, .field textarea, .inline-add input,
+.search-box input, .filter-row select, .filter-row input,
+.filter-grid input, .filter-grid select, .filter-field input, .filter-field select {
+  border-radius: 15px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-body);
+  outline: none;
+  box-shadow: inset 0 1px 2px rgba(35,38,45,.05);
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.filter-grid input, .filter-grid select {
+  padding: 0 14px; font-size: 14.5px; appearance: none; -webkit-appearance: none;
+}
+.filter-grid select {
+  padding-right: 38px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e85d04' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+.field select, .filter-row select {
+  appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e85d04' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+.filter-grid input::placeholder, .field input::placeholder { color: var(--muted-2); opacity: .85; }
+.filter-grid input:hover, .filter-grid select:hover,
+.filter-field input:hover, .filter-field select:hover { border-color: rgba(250,163,7,.7); }
+.filter-grid input:focus, .filter-grid select:focus,
+.filter-field input:focus, .filter-field select:focus {
+  border-color: var(--tangerine); background: var(--surface);
+  box-shadow: 0 0 0 4px rgba(232,93,4,.16), 0 10px 22px rgba(232,93,4,.12);
+}
+.filter-grid input[type='date']::-webkit-calendar-picker-indicator,
+.field input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: .55; cursor: pointer; border-radius: 6px;
+}
+.filter-grid input[type='number']::-webkit-outer-spin-button,
+.filter-grid input[type='number']::-webkit-inner-spin-button { opacity: .45; }
