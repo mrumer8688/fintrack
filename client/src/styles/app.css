@@ -2053,3 +2053,86 @@ button.receipt-upload:hover:not(:disabled) {
   .modal-backdrop.closing, .modal-backdrop .modal.closing,
   .receipt-full img { animation: none !important; }
 }
+
+/* ===== Recurring Style 1 (approved list) + aligned filters/stats =====
+   Root cause of the old centred recurring card: .page .card sets
+   flex-direction:column with higher specificity than .recurring-card,
+   so every child stacked in the middle. Explicit structure below. */
+.page .card.recurring-card {
+  flex-direction: column; align-items: stretch; gap: 0;
+  padding: 16px 18px; border-radius: 16px;
+}
+.recurring-top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.recurring-icon { width: 46px; height: 46px; border-radius: 13px; }
+.recurring-icon.income { background: linear-gradient(135deg, #2fbf9b, #1d9e7d); box-shadow: 0 10px 22px rgba(47,191,155,.32); }
+.recurring-icon.expense { background: linear-gradient(135deg, #e64980, #c2255c); box-shadow: 0 10px 22px rgba(230,73,128,.32); }
+.recurring-main { flex: 1 1 auto; min-width: 0; }
+.recurring-main b { font-size: 15.5px; overflow-wrap: anywhere; }
+.recurring-main small { font-size: 12.5px; }
+.recurring-right {
+  flex: none; margin-left: auto; display: flex; flex-direction: column;
+  align-items: flex-end; gap: 5px; text-align: right;
+}
+.recurring-amount {
+  font-family: var(--font-display); font-weight: 800; font-size: 19px;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.recurring-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.recurring-pill {
+  border-radius: 999px !important; padding: 7px 16px !important;
+  border: 1.5px solid #f0c9a0 !important; background: #fff7ec !important;
+  color: #9a4a08 !important; font-size: 12.5px; font-weight: 800;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.recurring-pill:hover:not(:disabled) { border-color: var(--amber) !important; transform: translateY(-1px); }
+.recurring-pill.danger { color: #c2255c !important; border-color: #f3c2d4 !important; background: #fff5f8 !important; }
+[data-theme='dark'] .recurring-pill { background: rgba(250,163,7,.12) !important; color: #ffcf7d !important; border-color: rgba(250,163,7,.45) !important; }
+[data-theme='dark'] .recurring-pill.danger { color: #faa2c1 !important; background: rgba(230,73,128,.12) !important; border-color: rgba(230,73,128,.45) !important; }
+@media (max-width: 640px) {
+  .page .card.recurring-card { padding: 14px; }
+  .recurring-top { flex-wrap: wrap; }
+  .recurring-right { flex-direction: row; align-items: center; margin-left: 60px; }
+  .recurring-amount { font-size: 17px; }
+}
+
+/* Transactions filters: one neat labelled grid, same control height,
+   aligned baselines, logical order, clean wrap. */
+.filter-grid {
+  display: grid; gap: 12px; margin-bottom: 18px; align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.filter-grid .filter-search { grid-column: span 2; }
+.filter-grid .filter-type { grid-column: span 2; }
+.filter-grid .filter-field { min-width: 0; }
+.filter-grid .filter-field > span:first-child { line-height: 1.2; }
+.filter-grid input, .filter-grid select {
+  width: 100%; height: 46px; min-width: 0; box-sizing: border-box;
+}
+.filter-grid .filter-pills {
+  display: flex; flex-wrap: nowrap; align-items: center; height: 46px;
+  padding: 4px; box-sizing: border-box; overflow-x: auto; scrollbar-width: none;
+}
+.filter-grid .filter-pills::-webkit-scrollbar { display: none; }
+.filter-grid .filter-pill { padding: 8px 13px; white-space: nowrap; flex: none; }
+.filter-grid .filter-clear .btn { height: 46px; width: 100%; justify-content: center; white-space: nowrap; }
+@media (max-width: 640px) {
+  .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .filter-grid .filter-search, .filter-grid .filter-type { grid-column: span 2; }
+}
+
+/* Stat strips everywhere: equal-height grid, balanced content,
+   no empty bottom space. */
+.totals-strip {
+  display: grid; gap: 12px; align-items: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.page .totals-strip > .card { height: auto; min-height: 0; }
+.totals-strip > .stat-card {
+  min-height: 118px; display: flex; flex-direction: column; justify-content: center;
+  padding: 18px 19px;
+}
+.totals-strip .stat-sub { margin-top: 5px; }
+@media (max-width: 640px) {
+  .totals-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .totals-strip > .stat-card { min-height: 104px; padding: 15px; }
+}

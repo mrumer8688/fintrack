@@ -82,29 +82,35 @@ export default function TransactionsPage() {
           </span>
         )} />
 
-      <div className="filter-row">
-        <span className="grow" style={{ position: 'relative' }}>
-          <input value={search} placeholder="Search merchant, note, category or tag…"
+      <div className="filter-grid">
+        <label className="filter-field filter-search">Search
+          <input value={search} placeholder="Merchant, note, category or tag…"
             onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search transactions" />
-        </span>
-        <span className="filter-pills" role="tablist" aria-label="Type">
-          {[['', 'All'], ['income', 'Income'], ['expense', 'Expenses'], ['transfer', 'Transfers']].map(([v, label]) => (
-            <button key={v} type="button" className={`filter-pill ${type === v ? 'active' : ''}`}
-              onClick={() => { setType(v); setPage(1); }}>{label}</button>
-          ))}
-        </span>
-        <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="Category">
-          <option value="">All categories</option>
-          {[...new Set(categories.map((c) => c.name))].map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <span className="filter-field">Tag
+        </label>
+        <div className="filter-field filter-type"><span>Type</span>
+          <span className="filter-pills" role="tablist" aria-label="Type">
+            {[['', 'All'], ['income', 'Income'], ['expense', 'Expenses'], ['transfer', 'Transfers']].map(([v, label]) => (
+              <button key={v} type="button" className={`filter-pill ${type === v ? 'active' : ''}`}
+                onClick={() => { setType(v); setPage(1); }}>{label}</button>
+            ))}
+          </span>
+        </div>
+        <label className="filter-field">Category
+          <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="Category">
+            <option value="">All categories</option>
+            {[...new Set(categories.map((c) => c.name))].map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="filter-field">Account
+          <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setPage(1); }} aria-label="Account">
+            <option value="">All accounts</option>
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label className="filter-field">Tag
           <input value={tag} placeholder="e.g. family" aria-label="Filter by tag"
             onChange={(e) => { setTag(e.target.value); setPage(1); }} />
-        </span>
-        <select value={accountId} onChange={(e) => { setAccountId(e.target.value); setPage(1); }} aria-label="Account">
-          <option value="">All accounts</option>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
+        </label>
         <label className="filter-field">From
           <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" />
         </label>
@@ -120,12 +126,14 @@ export default function TransactionsPage() {
             onChange={(e) => { setMaxAmount(e.target.value); setPage(1); }} aria-label="Maximum amount" />
         </label>
         {filtered && (
-          <button className="btn ghost" onClick={() => {
-            setSearch(''); setType(''); setCategory(''); setTag(''); setAccountId('');
-            setFrom(''); setTo(''); setMinAmount(''); setMaxAmount(''); setPage(1); setParams({});
-          }}>
-            Clear filters
-          </button>
+          <div className="filter-field filter-clear"><span aria-hidden="true">&nbsp;</span>
+            <button className="btn ghost" onClick={() => {
+              setSearch(''); setType(''); setCategory(''); setTag(''); setAccountId('');
+              setFrom(''); setTo(''); setMinAmount(''); setMaxAmount(''); setPage(1); setParams({});
+            }}>
+              Clear filters
+            </button>
+          </div>
         )}
       </div>
 
@@ -134,14 +142,17 @@ export default function TransactionsPage() {
           <div className="card stat-card tone-mint" style={stagger(0)}>
             <div className="stat-label">Income {filtered ? '(filtered)' : ''}</div>
             <div className="stat-value pos">{fmt(data.totals.income)}</div>
+            <div className="stat-sub">Money coming in</div>
           </div>
           <div className="card stat-card tone-rose" style={stagger(1)}>
             <div className="stat-label">Expenses {filtered ? '(filtered)' : ''}</div>
             <div className="stat-value neg">{fmt(data.totals.expenses)}</div>
+            <div className="stat-sub">Money going out</div>
           </div>
           <div className="card stat-card" style={stagger(2)}>
             <div className="stat-label">Net</div>
             <div className="stat-value">{fmt(data.totals.income - data.totals.expenses)}</div>
+            <div className="stat-sub">Income minus expenses</div>
           </div>
           <div className="card stat-card tone-amber" style={stagger(3)}>
             <div className="stat-label">Transactions</div>

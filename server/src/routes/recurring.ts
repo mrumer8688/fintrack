@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Account } from '../models/Account';
+import { Category } from '../models/Category';
 import { RecurringRule } from '../models/RecurringRule';
 import { requireAuth } from '../middleware/auth';
 import {
@@ -62,6 +63,27 @@ function serializeRule(rule: any, names: Map<string, string>) {
   };
 }
 
+/**
+ * A category saved against the wrong type (e.g. Bills on an income rule)
+ * makes expenses display with a + sign. Reject when the category exists
+ * only for the opposite kind; unknown/custom names stay allowed.
+ */
+async function categoryKindMismatch(
+  userId: string, category: string, type: 'income' | 'expense',
+): Promise<boolean> {
+  const found = await Category.find({
+    name: category, $or: [{ user: userId }, { user: null }],
+  }).select('kind').lean();
+  return found.length > 0 && !found.some((c: any) => c.kind === type);
+}
+
+function categoryError(res: any, type: 'income' | 'expense') {
+  res.status(400).json({
+    message: 'Please check the highlighted fields.',
+    fields: { category: `This category is not an ${type} category. Please choose another.` },
+  });
+}
+
 router.get(
   '/',
   handler(async (req, res) => {
@@ -90,6 +112,9 @@ router.post(
     if (!data) return;
     const account = await findOwned(Account, data.accountId, req.userId!);
     if (!account) return notFound(res, 'Account');
+    if (await categoryKindMismatch(req.userId!, data.category, data.type)) {
+      return categoryError(res, data.type);
+    }
     const rule = await RecurringRule.create({
       user: req.userId,
       account: account._id,
@@ -121,6 +146,12 @@ router.put(
     if (!rule) return notFound(res, 'Recurring rule');
     const account = await findOwned(Account, data.accountId, req.userId!);
     if (!account) return notFound(res, 'Account');
+    // Allow pause/resume of a legacy mismatched rule unchanged; only
+    // block saving a new mismatch.
+    const unchanged = data.type === rule.type && data.category === rule.category;
+    if (!unchanged && await categoryKindMismatch(req.userId!, data.category, data.type)) {
+      return categoryError(res, data.type);
+    }
 
     const wasActive = rule.active;
     rule.title = data.title;

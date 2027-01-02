@@ -111,6 +111,12 @@ async function main(): Promise<void> {
     check('other user cannot delete rule (404)',
       (await req('DELETE', `/recurring/${rule.json.rule.id}`, tokenB)).status === 404);
     await req('DELETE', `/recurring/${rule.json.rule.id}`, tokenA);
+    const mismatch = await req('POST', '/recurring', tokenA, {
+      title: 'House Rent', type: 'income', amount: 50000, category: 'Bills',
+      accountId: bank.id, frequency: 'monthly', startDate: new Date().toISOString(),
+    });
+    check('expense category on income rule rejected (400, no + sign bug)',
+      mismatch.status === 400 && Boolean(mismatch.json.fields?.category), String(mismatch.status));
     check('delete rule keeps past transactions',
       (await req('GET', '/transactions?search=Monthly%20salary', tokenA)).json.total === 3);
 

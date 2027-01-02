@@ -71,40 +71,44 @@ export default function RecurringPage() {
           <div className="stack">
             {data.rules.map((rule, i) => (
               <section key={rule.id} className="card recurring-card" style={stagger(i)}>
-                <span className={`recurring-icon ${rule.type}`}>
-                  <Icon name="repeat" size={20} />
-                </span>
-                <div className="recurring-main">
-                  <b>{rule.title}</b>
-                  <small>
-                    {rule.category} · {rule.accountName} · {rule.frequency === 'weekly' ? 'Every week' : 'Every month'}
-                    {rule.active
-                      ? ` · Next: ${fmtDate(rule.nextDue)}`
-                      : ' · Paused'}
-                    {rule.lastGenerated ? ` · Last added: ${fmtDate(rule.lastGenerated)}` : ''}
-                  </small>
-                  {rule.tags && rule.tags.length > 0 && (
-                    <span className="tx-tags">
-                      {rule.tags.map((tag) => <span key={tag} className="tag-chip small">#{tag}</span>)}
+                <div className="recurring-top">
+                  <span className={`recurring-icon ${rule.type}`}>
+                    <Icon name="repeat" size={20} />
+                  </span>
+                  <div className="recurring-main">
+                    <b>{rule.title}</b>
+                    <small>
+                      {rule.category} · {rule.accountName} · {rule.frequency === 'weekly' ? 'Every week' : 'Every month'}
+                      {rule.active
+                        ? ` · Next: ${fmtDate(rule.nextDue)}`
+                        : ' · Paused'}
+                      {rule.lastGenerated ? ` · Last added: ${fmtDate(rule.lastGenerated)}` : ''}
+                    </small>
+                    {rule.tags && rule.tags.length > 0 && (
+                      <span className="tx-tags">
+                        {rule.tags.map((tag) => <span key={tag} className="tag-chip small">#{tag}</span>)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="recurring-right">
+                    <span className={`recurring-amount ${rule.type === 'income' ? 'pos' : 'neg'}`}>
+                      {rule.type === 'income' ? '+' : '−'}{fmt(rule.amount)}
                     </span>
-                  )}
+                    <span className={`badge ${rule.active ? 'green' : 'grey'}`}>{rule.active ? 'Active' : 'Paused'}</span>
+                  </div>
                 </div>
-                <span className={`tx-amount ${rule.type === 'income' ? 'pos' : 'neg'}`}>
-                  {rule.type === 'income' ? '+' : '−'}{fmt(rule.amount)}
-                </span>
-                <span className={`badge ${rule.active ? 'green' : 'grey'}`}>{rule.active ? 'Active' : 'Paused'}</span>
-                <span className="tx-actions">
-                  <button className="btn ghost small" disabled={busyId === rule.id}
+                <div className="recurring-actions">
+                  <button className="btn ghost small recurring-pill" disabled={busyId === rule.id}
                     onClick={() => void toggle(rule)}>
                     {rule.active ? 'Pause' : 'Resume'}
                   </button>
-                  <button className="icon-btn" aria-label="Edit recurring rule" onClick={() => setEditing(rule)}>
-                    <Icon name="edit" size={15} />
+                  <button className="btn ghost small recurring-pill" onClick={() => setEditing(rule)}>
+                    <Icon name="edit" size={14} />Edit
                   </button>
-                  <button className="icon-btn danger" aria-label="Delete recurring rule" onClick={() => setDeleting(rule)}>
-                    <Icon name="trash" size={15} />
+                  <button className="btn ghost small recurring-pill danger" onClick={() => setDeleting(rule)}>
+                    <Icon name="trash" size={14} />Delete
                   </button>
-                </span>
+                </div>
               </section>
             ))}
             <p className="muted-text">
@@ -158,9 +162,14 @@ function RecurringModal({ initial, onClose, onSaved }: {
 
   const options = useMemo(() => {
     const list = categories.filter((c) => c.kind === type).map((c) => c.name);
-    if (category && !list.includes(category)) list.unshift(category);
+    // Keep a saved category only while editing a rule of the same type;
+    // switching type must reset it, otherwise an expense category could
+    // be saved on an income rule (and show with a + sign).
+    if (category && initial && type === initial.type && !list.includes(category)) {
+      list.unshift(category);
+    }
     return list;
-  }, [categories, type, category]);
+  }, [categories, type, category, initial]);
 
   useEffect(() => {
     if (!options.includes(category)) setCategory(options[0] ?? '');
