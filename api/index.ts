@@ -19,6 +19,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!dbReady) {
     dbReady = connectDb().catch((err) => { dbReady = null; throw err; });
   }
-  await dbReady;
+  // Health checks answer instantly (and warm the DB connection in
+  // the background) instead of waiting on Atlas.
+  if (req.url !== '/api/health') await dbReady;
+  else void dbReady.catch(() => {});
   return (app as unknown as (req: IncomingMessage, res: ServerResponse) => void)(req, res);
 }
