@@ -16,6 +16,7 @@ import { Category } from '../src/models/Category';
 import { Goal } from '../src/models/Goal';
 import { Transaction } from '../src/models/Transaction';
 import { User } from '../src/models/User';
+import { clearGeminiModelCache, rankGeminiModels } from '../src/lib/copilot';
 
 let passed = 0; let failed = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -31,7 +32,22 @@ async function main(): Promise<void> {
   delete process.env.GROQ_MODEL;
 
   // Mock Gemini: captures the request, replies like generateContent.
-  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' | 'v1betaBad' | 'geminiDownGroqOk' | 'slow' = 'ok';
+  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' | 'v1betaBad' | 'geminiDownGroqOk' | 'slow' | 'discovered404' = 'ok';
+  let discoveryMode: 'ok' | 'down' = 'ok';
+  let discoveryCalls = 0;
+  let discoveryAuth = '';
+  let failModel = '';
+  const gen = ['generateContent'];
+  const defaultModelList = [
+    { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['embedContent'] },
+    { name: 'models/imagen-4.0-generate-001', supportedGenerationMethods: gen },
+    { name: 'models/gemini-2.5-pro', supportedGenerationMethods: gen },
+    { name: 'models/gemini-2.5-flash', supportedGenerationMethods: gen },
+    { name: 'models/gemini-2.0-flash', supportedGenerationMethods: gen },
+    { name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: gen },
+    { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: gen },
+  ];
+  let mockModelList: unknown[] = defaultModelList;
   const calledUrls: string[] = [];
   let groqBody: any = null;
   let groqAuth = '';
@@ -43,6 +59,25 @@ async function main(): Promise<void> {
     let raw = '';
     req.on('data', (chunk) => { raw += chunk; });
     req.on('end', () => {
+      // Model discovery: GET /v1beta/models (not :generateContent).
+      if (req.method === 'GET' && (req.url ?? '').startsWith('/v1beta/models')) {
+        discoveryCalls += 1;
+        discoveryAuth = String(req.headers['x-goog-api-key'] ?? '');
+        res.setHeader('Content-Type', 'application/json');
+        if (discoveryMode === 'down' || mockMode === 'geminiDownGroqOk') {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: { status: 'INTERNAL', message: 'mock discovery down' } }));
+        } else if (mockMode === 'keyInvalid') {
+          res.statusCode = 403;
+          res.end(JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: 'API key not valid. Please pass a valid API key. test-key-not-real' } }));
+        } else if (mockMode === 'v1betaBad') {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: 'bad request shape' } }));
+        } else {
+          res.end(JSON.stringify({ models: mockModelList }));
+        }
+        return;
+      }
       lastUrl = req.url ?? '';
       calledUrls.push(lastUrl);
       lastHeaders = req.headers;
@@ -71,6 +106,9 @@ async function main(): Promise<void> {
       } else if (mockMode === 'geminiDownGroqOk') {
         res.statusCode = 500;
         res.end(JSON.stringify({ error: { status: 'INTERNAL', message: 'mock gemini down' } }));
+      } else if (mockMode === 'discovered404' && calledModel === failModel) {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: `models/${failModel} is not found for API version v1beta` } }));
       } else if (mockMode === 'model404' && calledModel === 'gemini-2.5-flash-lite') {
         res.statusCode = 404;
         res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.5-flash-lite is not found for API version v1beta' } }));
@@ -134,7 +172,7 @@ async function main(): Promise<void> {
     const noKey = await req('POST', '/copilot', tokenA, { message: 'How much did I spend?' });
     check('missing key -> 503 AI_NOT_CONFIGURED', noKey.status === 503 && noKey.json.code === 'AI_NOT_CONFIGURED');
     check('missing key gives no fake reply', !noKey.json.reply);
-    check('provider not called without key', lastBody === null);
+    check('provider not called without key', lastBody === null && discoveryCalls === 0);
 
     /* Seed user A data; user B stays at zero */
     const accounts = (await req('GET', '/accounts', tokenA)).json.accounts;
@@ -153,7 +191,8 @@ async function main(): Promise<void> {
       history: [{ role: 'user', text: 'Hello' }, { role: 'assistant', text: 'Hello! Ask me anything.' }],
     });
     check('provider success -> 200 reply', ok.status === 200 && ok.json.reply.includes('Rs 3,000'));
-    check('default model reported (lite first)', ok.json.model === 'gemini-2.5-flash-lite');
+    check('discovered model reported (lite first)', ok.json.model === 'gemini-2.5-flash-lite');
+    check('model discovery called once with key header', discoveryCalls === 1 && discoveryAuth === 'test-key-not-real');
     check('called generateContent for default model', lastUrl === '/v1beta/models/gemini-2.5-flash-lite:generateContent', lastUrl);
     check('key sent as header, not in URL', lastHeaders['x-goog-api-key'] === 'test-key-not-real' && !lastUrl.includes('test-key'));
     const promptText = JSON.stringify(lastBody);
@@ -171,6 +210,7 @@ async function main(): Promise<void> {
     const promptB = JSON.stringify(lastBody);
     check('user B gets an answer', okB.status === 200);
     check('user B summary excludes A data', !promptB.includes('Cafe Aroma') && !promptB.includes('Umrah') && !promptB.includes('100000'));
+    check('discovered model list cached (no second list call)', discoveryCalls === 1);
 
     /* Provider failures -> friendly 502, no provider detail leaked */
     mockMode = 'error';
@@ -185,19 +225,20 @@ check('provider detail not leaked', !JSON.stringify(providerError.json).includes
     /* Fallback: first model 404 -> next model answers */
     mockMode = 'model404'; calledModels.length = 0;
     const fallback = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('model 404 falls back to next model', fallback.status === 200 && fallback.json.model === 'gemini-2.0-flash', calledModels.join(','));
-    check('fallback tried models in order', calledModels.join(',') === 'gemini-2.5-flash-lite,gemini-2.0-flash');
+    check('model 404 falls back to next discovered model', fallback.status === 200 && fallback.json.model === 'gemini-2.5-flash', calledModels.join(','));
+    check('fallback tried discovered models in ranked order', calledModels.join(',') === 'gemini-2.5-flash-lite,gemini-2.5-flash');
 
     /* Fallback: first model overloaded 503 -> next model answers */
     mockMode = 'overloadedOnce'; calledModels.length = 0;
     const overloaded = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.0-flash');
+    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.5-flash');
 
-    /* Invalid key: distinct code, no fallback masking, no key leaked */
+    /* Invalid key: caught at discovery, distinct code, no masking */
+    clearGeminiModelCache();
     mockMode = 'keyInvalid'; calledModels.length = 0;
     const badKey = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
     check('invalid key -> AI_KEY_INVALID', badKey.status === 502 && badKey.json.code === 'AI_KEY_INVALID');
-    check('invalid key does not try other models', calledModels.length === 1);
+    check('invalid key tries no generateContent models', calledModels.length === 0);
     check('key not leaked in error', !JSON.stringify(badKey.json).includes('test-key-not-real'));
 
     /* Quota on every model: distinct code */
@@ -215,7 +256,8 @@ check('provider detail not leaked', !JSON.stringify(providerError.json).includes
 check('single-turn minimal payload with history', merged.status === 200 && lastBody.contents.length === 1);
     check('prompt keeps hello + question + grounding', JSON.stringify(lastBody).includes('hello') && JSON.stringify(lastBody).includes('Why did my expenses increase') && JSON.stringify(lastBody).includes('Answer ONLY from'));
 
-    /* 400 on every model -> at most 3 attempts, JSON error with diagnostics */
+    /* 400 on discovery + every model -> hardcoded chain, at most 3 attempts */
+    clearGeminiModelCache();
     mockMode = 'v1betaBad'; calledUrls.length = 0; calledModels.length = 0;
     const badAll = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
     check('all models 400 -> 502 JSON (never hangs)', badAll.status === 502 && Boolean(badAll.json.code) && badAll.json.httpStatus === 400, JSON.stringify(badAll.json));
@@ -225,6 +267,7 @@ check('single-turn minimal payload with history', merged.status === 200 && lastB
     /* Slow/hanging provider -> deadline aborts, JSON error, bounded time */
     process.env.COPILOT_DEADLINE_MS = '900';
     process.env.COPILOT_ATTEMPT_MS = '300';
+    clearGeminiModelCache();
     mockMode = 'slow'; calledModels.length = 0;
     const slowStart = Date.now();
     const slow = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
@@ -244,6 +287,7 @@ check('single-turn minimal payload with history', merged.status === 200 && lastB
     /* Groq fallback: Gemini down + GROQ_API_KEY set -> Groq answers */
     process.env.GROQ_API_KEY = 'groq-test-key';
     process.env.GROQ_API_BASE_URL = `http://127.0.0.1:${mockPort}/openai/v1`;
+    clearGeminiModelCache();
     mockMode = 'geminiDownGroqOk';
     const groq = await req('POST', '/copilot', tokenA, { message: 'Where did most of my money go?' });
     check('groq fallback answers when gemini fails', groq.status === 200 && groq.json.reply.includes('Groq answer'), JSON.stringify(groq.json));
@@ -258,6 +302,45 @@ check('single-turn minimal payload with history', merged.status === 200 && lastB
     delete process.env.GROQ_API_KEY;
     delete process.env.GROQ_API_BASE_URL;
     process.env.GEMINI_API_KEY = 'test-key-not-real';
+
+    /* Ranking: flash-lite > flash > pro, newer first, non-chat excluded */
+    check('rankGeminiModels orders and excludes correctly',
+      rankGeminiModels([
+        'models/gemini-2.5-pro', 'models/gemini-3.5-flash', 'models/gemini-embedding-2',
+        'models/gemini-3-flash-lite', 'models/imagen-4.0-generate-001', 'models/gemini-2.5-flash-lite',
+        'models/gemini-2.5-flash-preview-tts', 'models/aqa', 'models/gemini-3-pro',
+      ]).join(',') === 'gemini-3-flash-lite,gemini-2.5-flash-lite,gemini-3.5-flash,gemini-3-pro,gemini-2.5-pro');
+
+    /* Discovery: key only sees a newer lineup -> top discovered model used */
+    clearGeminiModelCache();
+    mockModelList = [
+      { name: 'models/gemini-3-pro', supportedGenerationMethods: gen },
+      { name: 'models/gemini-3.5-flash', supportedGenerationMethods: gen },
+      { name: 'models/gemini-embedding-2', supportedGenerationMethods: gen },
+      { name: 'models/gemini-3-flash-lite', supportedGenerationMethods: gen },
+      { name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['embedContent'] },
+    ];
+    const discoveryBefore = discoveryCalls;
+    const discovered = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('discovery picks newest flash-lite the key can call', discovered.status === 200 && discovered.json.model === 'gemini-3-flash-lite', JSON.stringify(discovered.json));
+    check('discovery list call made', discoveryCalls === discoveryBefore + 1);
+    const discoveredAgain = await req('POST', '/copilot', tokenA, { message: 'Hi again?' });
+    check('discovered list served from cache', discoveredAgain.status === 200 && discoveryCalls === discoveryBefore + 1);
+
+    /* 404 on first discovered model -> next discovered model answers */
+    mockMode = 'discovered404'; failModel = 'gemini-3-flash-lite'; calledModels.length = 0;
+    const discoveredFallback = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('404 on first discovered falls to next discovered', discoveredFallback.status === 200 && discoveredFallback.json.model === 'gemini-3.5-flash', calledModels.join(','));
+    mockMode = 'ok'; failModel = '';
+
+    /* Discovery down -> hardcoded fallback chain still answers */
+    clearGeminiModelCache();
+    discoveryMode = 'down'; calledModels.length = 0;
+    const discoveryDown = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('discovery failure falls back to hardcoded chain', discoveryDown.status === 200 && discoveryDown.json.model === 'gemini-2.5-flash-lite', calledModels.join(','));
+    discoveryMode = 'ok';
+    mockModelList = defaultModelList;
+    clearGeminiModelCache();
 
     /* Model override via env */
     process.env.GEMINI_MODEL = 'gemini-test-model';

@@ -31,11 +31,16 @@ import {
  */
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
-/** Tried in order (max 3 attempts) when a model is missing/overloaded/quota-blocked.
+/** Hardcoded fallback chain, used only when dynamic model discovery
+ *  (GET /v1beta/models for THIS key) fails or returns nothing usable.
+ *  Hardcoded names alone proved unreliable: every one of them 404'd
+ *  for Umer's key, whose project only sees a different model lineup.
  *  gemini-2.5-flash-lite first: the lite tier is far less overloaded
  *  (the bigger Flash models returned 503 UNAVAILABLE for Umer's key),
  *  then the widely available 2.0 Flash, then full 2.5 Flash. */
 export const GEMINI_MODEL_FALLBACKS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
+/** How long a discovered model list is reused before re-listing. */
+export const COPILOT_MODEL_CACHE_MS = 10 * 60_000;
 export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
@@ -286,14 +291,150 @@ function classifyFailure(status: number, data: Doc, apiKey: string, provider = '
   return { status, providerStatus, providerMessage, keyInvalid, error };
 }
 
+/* ------------------------------------------------------------------ */
+/* Dynamic model discovery                                             */
+/*                                                                     */
+/* Hardcoded model names kept 404ing for Umer's key: a key only sees   */
+/* the models its project/region is offered, and the lineup changes.   */
+/* So before generateContent we ask the API which models THIS key can  */
+/* actually call (GET /v1beta/models), keep the ones supporting        */
+/* generateContent, rank flash-lite > flash > pro (newer first), and   */
+/* try the top ones. The list is cached ~10 minutes per key. If        */
+/* discovery fails for any reason we fall back to the hardcoded chain. */
+/* ------------------------------------------------------------------ */
+
+/** Model families that must never be picked for a text chat answer. */
+const EXCLUDED_MODEL = /embedding|embed|aqa|imagen|veo|tts|audio|image|live|lyria|robotics|computer-use|deep-research|nano-banana/i;
+
+function modelTier(name: string): number {
+  const n = name.toLowerCase();
+  if (n.includes('flash-lite') || n.includes('flash_lite')) return 0;
+  if (n.includes('flash')) return 1;
+  if (n.includes('pro')) return 2;
+  if (n.startsWith('gemini')) return 3;
+  return 4; // e.g. gemma — usable, but last choice
+}
+
+function modelVersion(name: string): number {
+  const m = /(\d+(?:\.\d+)?)/.exec(name);
+  return m ? Number.parseFloat(m[1]) : 0;
+}
+
+/** Rank usable model names: flash-lite > flash > pro, newer first,
+ *  stable before preview/experimental. Pure — unit-tested via mocks. */
+export function rankGeminiModels(names: string[]): string[] {
+  return [...new Set(names.map((n) => n.replace(/^models\//, '').trim()).filter(Boolean))]
+    .filter((n) => !EXCLUDED_MODEL.test(n))
+    .sort((a, b) => {
+      const tier = modelTier(a) - modelTier(b);
+      if (tier !== 0) return tier;
+      const version = modelVersion(b) - modelVersion(a);
+      if (version !== 0) return version;
+      const preview = Number(/preview|exp|experimental/i.test(a)) - Number(/preview|exp|experimental/i.test(b));
+      if (preview !== 0) return preview;
+      return a.localeCompare(b);
+    });
+}
+
+interface ModelCache {
+  fingerprint: string;
+  models: string[];
+  expiresAt: number;
+}
+let modelCache: ModelCache | null = null;
+
+/** Test hook: forget the cached discovery result. */
+export function clearGeminiModelCache(): void {
+  modelCache = null;
+}
+
+function keyFingerprint(apiKey: string): string {
+  // Non-reversible tag so a rotated key never reuses another key's list.
+  // The key itself is never stored or logged.
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < apiKey.length; i += 1) {
+    const ch = apiKey.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  return `${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}`;
+}
+
+function modelCacheMs(): number {
+  return boundedEnv('COPILOT_MODEL_CACHE_MS', COPILOT_MODEL_CACHE_MS, COPILOT_MODEL_CACHE_MS);
+}
+
+/**
+ * Lists models this key can call with generateContent, ranked.
+ * Returns null when discovery fails/returns nothing (caller falls
+ * back to the hardcoded chain). Throws only for an invalid key, so a
+ * bad key is reported immediately instead of masked by fallbacks.
+ * Bounded by the shared deadline; leaves time for generateContent.
+ */
+export async function discoverGeminiModels(
+  apiKey: string,
+  deadline: number,
+): Promise<string[] | null> {
+  const fingerprint = keyFingerprint(apiKey);
+  if (modelCache && modelCache.fingerprint === fingerprint && modelCache.expiresAt > Date.now()) {
+    return modelCache.models;
+  }
+  const remaining = deadline - Date.now();
+  // Leave at least ~1s for a generateContent attempt afterwards.
+  const budget = Math.min(2_000, attemptMs(), remaining - 1_000);
+  if (budget <= 250) return null;
+
+  let res: Response;
+  try {
+    res = await fetch(`${geminiBaseUrl()}/v1beta/models?pageSize=1000`, {
+      method: 'GET',
+      headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(budget),
+    });
+  } catch (err) {
+    console.error('[copilot] model discovery unreachable', {
+      error: sanitized(err instanceof Error ? err.message : String(err), apiKey),
+    });
+    return null;
+  }
+  const data = (await res.json().catch(() => ({}))) as Doc;
+  if (!res.ok) {
+    const failure = classifyFailure(res.status, data, apiKey);
+    console.error('[copilot] model discovery error', {
+      status: failure.status,
+      providerStatus: failure.providerStatus,
+      providerMessage: failure.providerMessage,
+    });
+    if (failure.keyInvalid) throw failure.error;
+    return null;
+  }
+  const listed = Array.isArray(data?.models) ? (data.models as Doc[]) : [];
+  const usable = listed
+    .filter((m) => Array.isArray(m?.supportedGenerationMethods)
+      && (m.supportedGenerationMethods as string[]).includes('generateContent'))
+    .map((m) => String(m?.name ?? ''));
+  const ranked = rankGeminiModels(usable);
+  if (ranked.length === 0) {
+    console.error('[copilot] model discovery returned no usable models', { listed: listed.length });
+    return null;
+  }
+  // Names only — never the key.
+  console.info('[copilot] discovered gemini models', { models: ranked.slice(0, 10) });
+  modelCache = { fingerprint, models: ranked, expiresAt: Date.now() + modelCacheMs() };
+  return ranked;
+}
+
 interface Attempt {
   version: 'v1beta' | 'v1';
   model: string;
 }
 
 /**
- * Calls Gemini generateContent with the minimal payload, falling back
- * through at most 3 models (v1beta). Any non-auth failure moves to the
+ * Discovers this key's models (cached ~10 min; hardcoded chain if
+ * discovery fails), then calls Gemini generateContent with the
+ * minimal payload, falling back through at most 3 models (v1beta).
+ * Any non-auth failure moves to the
  * next attempt; a bad key stops immediately. Bounded by one shared
  * deadline (<=8s) so the function always returns JSON in time.
  * Diagnostics are logged server-side with the key redacted; only
@@ -307,7 +448,15 @@ export async function askGemini(
 ): Promise<{ reply: string; model: string }> {
   const apiKey = geminiApiKey();
   const body = JSON.stringify({ contents: buildContents(summary, message, history) });
-  const attempts: Attempt[] = geminiModels()
+  // Ask the API which models this key can actually call; fall back to
+  // the hardcoded chain only if discovery fails. GEMINI_MODEL override
+  // is always tried first. Max 3 generateContent attempts either way.
+  const discovered = await discoverGeminiModels(apiKey, deadline);
+  const preferred = (process.env.GEMINI_MODEL ?? '').trim();
+  const modelChain = discovered
+    ? [...new Set([preferred, ...discovered].filter(Boolean))]
+    : geminiModels();
+  const attempts: Attempt[] = modelChain
     .slice(0, COPILOT_MAX_ATTEMPTS)
     .map((model) => ({ version: 'v1beta' as const, model }));
   let lastError: CopilotProviderError | null = null;
