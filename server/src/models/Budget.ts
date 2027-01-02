@@ -10,4 +10,6 @@ const budgetSchema = new Schema(
   { timestamps: true },
 );
 
+budgetSchema.index({ user: 1, createdAt: 1 });
+
 export const Budget = model('Budget', budgetSchema);

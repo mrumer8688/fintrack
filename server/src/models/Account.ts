@@ -12,4 +12,6 @@ const accountSchema = new Schema(
   { timestamps: true },
 );
 
+accountSchema.index({ user: 1, createdAt: 1 });
+
 export const Account = model('Account', accountSchema);

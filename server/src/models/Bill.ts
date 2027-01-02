@@ -20,4 +20,7 @@ const billSchema = new Schema(
   { timestamps: true },
 );
 
+// Upcoming/overdue bills: user + unpaid + soonest due first.
+billSchema.index({ user: 1, paid: 1, dueDate: 1 });
+
 export const Bill = model('Bill', billSchema);

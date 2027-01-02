@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { daysUntil, fmtDate, moneyCompact } from '../lib/format';
-import type { Bill, DashboardData, InsightsData, ReportsData } from '../lib/types';
+import type { Bill, DashboardData } from '../lib/types';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../hooks/useAuth';
 import { useSettings } from '../hooks/useSettings';
 import { usePeriod } from '../hooks/usePeriod';
-import { chartLabelFor, chartMonthsFor } from '../lib/period';
+import { chartLabelFor } from '../lib/period';
 import BankCard from '../components/BankCard';
 import TxRow, { catColor } from '../components/TxRow';
 import Icon from '../components/icons';
@@ -18,9 +18,8 @@ export default function DashboardPage() {
   const { fmt, currency } = useSettings();
   const toast = useToast();
   const { period, label: periodLabel } = usePeriod();
+  // ONE combined call: dashboard + chart series + heatmap + insights.
   const { data, error, loading, reload } = useFetch<DashboardData>(`/dashboard?period=${period}`);
-  const { data: report } = useFetch<ReportsData>(`/reports?months=${chartMonthsFor(period)}`);
-  const { data: insights } = useFetch<InsightsData>('/insights');
   const [paying, setPaying] = useState<string | null>(null);
 
   const hour = new Date().getHours();
@@ -66,7 +65,7 @@ export default function DashboardPage() {
           </div>
           <div className="amount"><CountUp value={data.totalBalance} fmt={fmt} /></div>
           <div className="sub">Across {data.accounts.length} account{data.accounts.length === 1 ? '' : 's'}</div>
-          <BalanceSparkline series={report?.series ?? []} fallback={month.saved} />
+          <BalanceSparkline series={data.series ?? []} fallback={month.saved} />
           <div className="balance-mini-row">
             <span><small>Income</small><b>{fmt(month.income)}</b></span>
             <span><small>Expenses</small><b>{fmt(month.expenses)}</b></span>
@@ -154,10 +153,10 @@ export default function DashboardPage() {
                 <span><i style={{ background: '#e85d04' }} />Expenses</span>
               </div>
             </div>
-            {report && report.series.some((m) => m.income > 0 || m.expenses > 0) ? (
+            {data.series && data.series.some((m) => m.income > 0 || m.expenses > 0) ? (
               <div className="bars">
-                {report.series.map((m, i) => {
-                  const max = Math.max(1, ...report.series.flatMap((x) => [x.income, x.expenses]));
+                {data.series.map((m, i) => {
+                  const max = Math.max(1, ...(data.series ?? []).flatMap((x) => [x.income, x.expenses]));
                   return (
                     <div key={m.month} className="bar-group">
                       <div className="bar-pair">
@@ -319,19 +318,19 @@ export default function DashboardPage() {
               <div><h3>Spending heatmap</h3><p>Your last 84 days</p></div>
               <Link className="view-link" to="/app/insights">Insights →</Link>
             </div>
-            {insights && insights.heatmap.some((d) => d.total > 0)
-              ? <Heatmap days={insights.heatmap} fmt={fmt} />
+            {data.heatmap && data.heatmap.some((d) => d.total > 0)
+              ? <Heatmap days={data.heatmap} fmt={fmt} />
               : <p className="muted-text">No spending recorded in the last 84 days yet. Your heatmap will light up as you add expenses.</p>}
           </section>
 
-          {insights && insights.insights.length > 0 && (
+          {data.insights && data.insights.length > 0 && (
             <section className="card dark-panel insight-strip" style={stagger(7)}>
               <div className="card-head">
                 <div><h3>Smart Insight</h3><p>From your real activity</p></div>
                 <span className="badge orange">Insight</span>
               </div>
-              <b>{insights.insights[0].title}</b>
-              <p className="muted-text" style={{ marginBottom: 0 }}>{insights.insights[0].body}</p>
+              <b>{data.insights[0].title}</b>
+              <p className="muted-text" style={{ marginBottom: 0 }}>{data.insights[0].body}</p>
             </section>
           )}
         </div>

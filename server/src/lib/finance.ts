@@ -450,21 +450,48 @@ export function budgetWindow(period: string, now = new Date()): { from: Date; to
  */
 export async function budgetsWithProgress(userId: string, now = new Date()) {
   const budgets = await Budget.find({ user: userId }).sort({ createdAt: 1 }).lean();
-  const serialized = await Promise.all(
-    budgets.map(async (budget: Doc) => {
-      const { from, to } = budgetWindow(budget.period, now);
-      const spent =
-        budget.category === 'Overall'
-          ? await expensesBetween(userId, from, to)
-          : await expensesBetween(userId, from, to, budget.category);
-      return serializeBudget(budget, spent);
-    }),
-  );
+  if (budgets.length === 0) return { budgets: [], overall: null };
+  // One grouped aggregate per window (month + week) instead of one
+  // query per budget — budgets used to be an N+1 on every dashboard,
+  // insights and health-score call.
+  const windows = [budgetWindow('monthly', now), budgetWindow('weekly', now)];
+  const grouped = await Promise.all(windows.map(async ({ from, to }) => {
+    const rows = await Transaction.aggregate([
+      { $match: { user: new Types.ObjectId(userId), type: 'expense', date: { $gte: from, $lt: to } } },
+      { $group: { _id: '$category', total: { $sum: '$amount' } } },
+    ]);
+    const byCategory = new Map<string, number>(rows.map((r) => [r._id as string, r.total ?? 0]));
+    const total = rows.reduce((sum, r) => sum + (r.total ?? 0), 0);
+    return { byCategory, total };
+  }));
+  const serialized = budgets.map((budget: Doc) => {
+    const g = grouped[budget.period === 'weekly' ? 1 : 0];
+    const spent = budget.category === 'Overall' ? g.total : (g.byCategory.get(budget.category) ?? 0);
+    return serializeBudget(budget, spent);
+  });
   const overall =
     serialized.find((b) => b.category === 'Overall' && b.period === 'monthly') ??
     serialized.find((b) => b.category === 'Overall') ??
     null;
   return { budgets: serialized, overall };
+}
+
+const colorCache = new Map<string, { at: number; colors: Map<string, string> }>();
+
+async function categoryColors(userId: string): Promise<Map<string, string>> {
+  const hit = colorCache.get(userId);
+  if (hit && Date.now() - hit.at < 30_000) return hit.colors;
+  const categories = await Category.find({ $or: [{ user: null }, { user: userId }] })
+    .select('name color user').lean();
+  const colors = new Map<string, string>();
+  for (const category of categories as Doc[]) {
+    if (!category.user && !colors.has(category.name)) colors.set(category.name, category.color);
+  }
+  for (const category of categories as Doc[]) {
+    if (category.user) colors.set(category.name, category.color);
+  }
+  colorCache.set(userId, { at: Date.now(), colors });
+  return colors;
 }
 
 /** Current-month expense breakdown by category, largest first. */
@@ -482,14 +509,9 @@ export async function categoryBreakdownBetween(userId: string, from: Date, to: D
   const total = rows.reduce((sum, r) => sum + (r.amount ?? 0), 0);
 
   // Colour lookup: the user's own categories win over defaults.
-  const categories = await Category.find({ $or: [{ user: null }, { user: userId }] }).lean();
-  const colors = new Map<string, string>();
-  for (const category of categories as Doc[]) {
-    if (!category.user && !colors.has(category.name)) colors.set(category.name, category.color);
-  }
-  for (const category of categories as Doc[]) {
-    if (category.user) colors.set(category.name, category.color);
-  }
+  // Cached 30s per user (warm serverless instance) — this lookup ran
+  // on every dashboard/reports/insights call.
+  const colors = await categoryColors(userId);
   const fallback = ['#e85d04', '#faa307', '#d6336c', '#1971c2', '#2fbf9b', '#7048e8', '#f08c00', '#868e96'];
 
   return rows.map((row, index) => ({
@@ -540,7 +562,11 @@ export interface Health {
  * Not enough data when there are fewer than 5 income/expense
  * transactions in the window or no income at all.
  */
-export async function computeHealth(userId: string, now = new Date()): Promise<Health> {
+export async function computeHealth(
+  userId: string,
+  now = new Date(),
+  budgetInfo?: ReturnType<typeof budgetsWithProgress>,
+): Promise<Health> {
   const from = addDays(startOfDay(now), -89);
   const to = addDays(startOfDay(now), 1);
   const [totals, txCount, expenses, bills] = await Promise.all([
@@ -579,7 +605,7 @@ export async function computeHealth(userId: string, now = new Date()): Promise<H
   };
 
   // Budget control
-  const { budgets } = await budgetsWithProgress(userId, now);
+  const { budgets } = await (budgetInfo ?? budgetsWithProgress(userId, now));
   const categoryBudgets = budgets.filter((b) => b.category !== 'Overall');
   const scoredBudgets = categoryBudgets.length > 0 ? categoryBudgets : budgets;
   let budgetControl: HealthComponent;
@@ -650,4 +676,111 @@ export async function computeHealth(userId: string, now = new Date()): Promise<H
     components: { savingsRate, budgetControl, billsOnTime, impulseSpending },
     totals,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared series / heatmap / insight cards (dashboard + reports +      */
+/* insights use the same code so the dashboard needs ONE API call)    */
+/* ------------------------------------------------------------------ */
+
+export interface SeriesPoint { month: string; label: string; income: number; expenses: number; saved: number }
+
+/** Monthly income/expense/saved buckets for [firstMonth, end). */
+export async function monthlySeries(
+  userId: string, firstMonth: Date, months: number, end: Date,
+): Promise<SeriesPoint[]> {
+  const rows = await Transaction.aggregate([
+    { $match: { user: new Types.ObjectId(userId), type: { $in: ['income', 'expense'] }, date: { $gte: firstMonth, $lt: end } } },
+    { $group: { _id: { year: { $year: '$date' }, month: { $month: '$date' }, type: '$type' }, total: { $sum: '$amount' } } },
+  ]);
+  const byKey = new Map<string, number>();
+  for (const r of rows) byKey.set(`${r._id.year}-${r._id.month}-${r._id.type}`, r.total ?? 0);
+  const series: SeriesPoint[] = [];
+  for (let i = 0; i < months; i += 1) {
+    const monthDate = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + i, 1);
+    const income = round2(byKey.get(`${monthDate.getFullYear()}-${monthDate.getMonth() + 1}-income`) ?? 0);
+    const expenses = round2(byKey.get(`${monthDate.getFullYear()}-${monthDate.getMonth() + 1}-expense`) ?? 0);
+    series.push({ month: monthKey(monthDate), label: monthLabel(monthDate), income, expenses, saved: round2(income - expenses) });
+  }
+  return series;
+}
+
+/** 84-day daily expense totals for the spending heatmap. */
+export async function spendingHeatmap(userId: string, now = new Date()) {
+  const start = addDays(startOfDay(now), -83);
+  const end = addDays(startOfDay(now), 1);
+  const rows = await Transaction.aggregate([
+    { $match: { user: new Types.ObjectId(userId), type: 'expense', date: { $gte: start, $lt: end } } },
+    { $group: { _id: { year: { $year: '$date' }, month: { $month: '$date' }, day: { $dayOfMonth: '$date' } }, total: { $sum: '$amount' } } },
+  ]);
+  const byDay = new Map<string, number>();
+  for (const row of rows) {
+    byDay.set(dayKey(new Date(row._id.year, row._id.month - 1, row._id.day)), round2(row.total ?? 0));
+  }
+  return Array.from({ length: 84 }, (_, i) => {
+    const key = dayKey(addDays(start, i));
+    return { date: key, total: byDay.get(key) ?? 0 };
+  });
+}
+
+export interface InsightCard { title: string; body: string; tone: 'good' | 'warn' | 'info' }
+
+/** Plain-language insight cards from already-computed pieces. */
+export function buildInsightCards(
+  health: Health,
+  breakdown: { category: string; percent: number }[],
+  budgetInfo: Awaited<ReturnType<typeof budgetsWithProgress>>,
+  overdueBills: number,
+): InsightCard[] {
+  const insights: InsightCard[] = [];
+  if (health.state === 'not-enough-data') {
+    insights.push({
+      title: 'Add a few transactions',
+      body: 'Once you have at least 5 income and expense transactions, your health score and personal insights will appear here.',
+      tone: 'info',
+    });
+  } else {
+    const { savingsRate, impulseSpending } = health.components;
+    if (health.totals.saved > 0) {
+      insights.push({ title: 'You are saving money', body: savingsRate.detail, tone: savingsRate.score >= 50 ? 'good' : 'info' });
+    } else {
+      insights.push({ title: 'Spending is above income', body: savingsRate.detail, tone: 'warn' });
+    }
+    if (breakdown.length > 0) {
+      const top = breakdown[0];
+      insights.push({
+        title: `${top.category} is your biggest expense`,
+        body: `${top.category} is ${top.percent}% of this month's spending so far.`,
+        tone: top.percent >= 50 ? 'warn' : 'info',
+      });
+    }
+    const overBudgets = budgetInfo.budgets.filter((b) => b.status === 'over');
+    const warningBudgets = budgetInfo.budgets.filter((b) => b.status === 'warning');
+    if (overBudgets.length > 0) {
+      insights.push({
+        title: 'A budget is over its limit',
+        body: `${overBudgets.map((b) => b.category).join(', ')} ${overBudgets.length === 1 ? 'has' : 'have'} gone over the limit for this period.`,
+        tone: 'warn',
+      });
+    } else if (warningBudgets.length > 0) {
+      insights.push({
+        title: 'A budget is close to its limit',
+        body: `${warningBudgets.map((b) => b.category).join(', ')} ${warningBudgets.length === 1 ? 'has' : 'have'} used at least 80% of the limit.`,
+        tone: 'warn',
+      });
+    } else if (budgetInfo.budgets.length > 0) {
+      insights.push({ title: 'Budgets are under control', body: 'Every budget is still within its limit for this period.', tone: 'good' });
+    }
+    if (impulseSpending.score < 50) {
+      insights.push({ title: 'Small purchases add up', body: impulseSpending.detail, tone: 'warn' });
+    }
+  }
+  if (overdueBills > 0) {
+    insights.push({
+      title: overdueBills === 1 ? 'A bill is overdue' : `${overdueBills} bills are overdue`,
+      body: 'Pay overdue bills soon to avoid late fees and protect your health score.',
+      tone: 'warn',
+    });
+  }
+  return insights;
 }

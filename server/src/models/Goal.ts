@@ -12,4 +12,6 @@ const goalSchema = new Schema(
   { timestamps: true },
 );
 
+goalSchema.index({ user: 1, createdAt: 1 });
+
 export const Goal = model('Goal', goalSchema);

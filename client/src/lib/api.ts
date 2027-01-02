@@ -1,3 +1,5 @@
+import { cacheClear } from './cache';
+
 export const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
 /** Download a CSV export (authenticated fetch -> blob -> browser download). */
@@ -71,6 +73,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     err.providerStatus = data.providerStatus;
     throw err;
   }
+  // Any successful write invalidates cached GETs so the next screen
+  // never shows pre-mutation numbers.
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (method !== 'GET') cacheClear();
   return data as T;
 }
 

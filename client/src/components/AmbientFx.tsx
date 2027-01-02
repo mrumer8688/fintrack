@@ -18,7 +18,22 @@ export default function AmbientFx({ variant = 'dark' }: { variant?: 'dark' | 'li
     io.observe(el);
     const onVis = () => el.classList.toggle('ambient-paused', document.hidden);
     document.addEventListener('visibilitychange', onVis);
-    return () => { io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
+    // Pause ambient motion while the user is scrolling: repainting
+    // large gradient orbs mid-scroll caused vibration/ghosting.
+    let scrollTimer = 0;
+    const onScroll = () => {
+      document.documentElement.classList.add('is-scrolling');
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(
+        () => document.documentElement.classList.remove('is-scrolling'), 140);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('scroll', onScroll);
+      window.clearTimeout(scrollTimer);
+    };
   }, []);
 
   return (

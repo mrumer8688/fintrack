@@ -19,10 +19,14 @@ export default function NotificationBell() {
       setItems(r.notifications);
     } catch { /* bell stays quiet offline */ }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  // Off the critical path: dashboard data first, bell shortly after.
+  useEffect(() => {
+    const t = setTimeout(() => { void load(); }, 1200);
+    return () => clearTimeout(t);
+  }, [load]);
   // Keep the count fresh: every minute and whenever the tab regains focus.
   useEffect(() => {
-    const timer = setInterval(() => { void load(); }, 60_000);
+    const timer = setInterval(() => { if (!document.hidden) void load(); }, 300_000);
     const onFocus = () => { void load(); };
     window.addEventListener('focus', onFocus);
     return () => { clearInterval(timer); window.removeEventListener('focus', onFocus); };

@@ -9,8 +9,7 @@ import {
   categoryBreakdownBetween,
   dayKey,
   handler,
-  monthKey,
-  monthLabel,
+  monthlySeries,
   parseBody,
   parseRangeDate,
   PERIOD_IDS,
@@ -55,48 +54,7 @@ router.get(
       : new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
     const end = range ? range.to : startOfNextMonth(now);
 
-    const rows = await Transaction.aggregate([
-      {
-        $match: {
-          user: new Types.ObjectId(req.userId),
-          type: { $in: ['income', 'expense'] },
-          date: { $gte: firstMonth, $lt: end },
-        },
-      },
-      {
-        $group: {
-          _id: {
-            year: { $year: '$date' },
-            month: { $month: '$date' },
-            type: '$type',
-          },
-          total: { $sum: '$amount' },
-        },
-      },
-    ]);
-
-    const series = [];
-    for (let i = 0; i < months; i += 1) {
-      const monthDate = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + i, 1);
-      const sumFor = (type: string) =>
-        round2(
-          rows.find(
-            (r) =>
-              r._id.year === monthDate.getFullYear() &&
-              r._id.month === monthDate.getMonth() + 1 &&
-              r._id.type === type,
-          )?.total ?? 0,
-        );
-      const income = sumFor('income');
-      const expenses = sumFor('expense');
-      series.push({
-        month: monthKey(monthDate),
-        label: monthLabel(monthDate),
-        income,
-        expenses,
-        saved: round2(income - expenses),
-      });
-    }
+    const series = await monthlySeries(req.userId!, firstMonth, months, end);
 
     const breakdownFrom = range ? range.from : startOfMonth(now);
     const [breakdown, merchantRows] = await Promise.all([

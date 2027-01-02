@@ -16,7 +16,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const query = url.searchParams.toString();
     req.url = `/api/${path}${query ? `?${query}` : ''}`;
   }
-  if (!dbReady) dbReady = connectDb();
+  if (!dbReady) {
+    dbReady = connectDb().catch((err) => { dbReady = null; throw err; });
+  }
   await dbReady;
   return (app as unknown as (req: IncomingMessage, res: ServerResponse) => void)(req, res);
 }

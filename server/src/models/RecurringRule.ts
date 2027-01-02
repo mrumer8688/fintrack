@@ -26,4 +26,7 @@ const recurringRuleSchema = new Schema(
   { timestamps: true },
 );
 
+// App-open due check: only this user's active, due rules.
+recurringRuleSchema.index({ user: 1, active: 1, nextDue: 1 });
+
 export const RecurringRule = model('RecurringRule', recurringRuleSchema);

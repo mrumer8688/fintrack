@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ReactNode, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
-import { ToastProvider, Wordmark } from './components/ui';
+import { LogoMark, ToastProvider, Wordmark } from './components/ui';
 import LandingPage from './pages/LandingPage';
 
 // Code-split: landing opens fast; auth/app screens load on demand.
@@ -25,7 +25,7 @@ const RecurringPage = lazy(() => import('./pages/RecurringPage'));
 function PageFallback() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--cream)' }}>
-      <p style={{ fontFamily: 'var(--font-display)', fontSize: 22 }}><Wordmark />…</p>
+      <p className="logo" style={{ color: 'var(--text)' }}><LogoMark /><Wordmark /></p>
     </div>
   );
 }
@@ -36,9 +36,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--cream)' }}>
-        <p style={{ fontFamily: 'var(--font-display)', fontSize: 22 }}>
-          <Wordmark />…
-        </p>
+        <p className="logo" style={{ color: 'var(--text)' }}><LogoMark /><Wordmark /></p>
       </div>
     );
   }

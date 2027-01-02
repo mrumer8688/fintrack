@@ -38,3 +38,7 @@ transactionSchema.index(
 );
 
 export const Transaction = model('Transaction', transactionSchema);
+
+// Dashboard/reports/insights all filter by user + date (and type).
+transactionSchema.index({ user: 1, date: -1, createdAt: -1 });
+transactionSchema.index({ user: 1, type: 1, date: -1 });

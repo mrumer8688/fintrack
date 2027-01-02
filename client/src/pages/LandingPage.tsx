@@ -33,13 +33,38 @@ export default function LandingPage() {
   const [activeLink, setActiveLink] = useState('features');
   const [scrollPct, setScrollPct] = useState(0);
   useEffect(() => {
+    // rAF-throttled + integer-only updates: setting state on every
+    // scroll event re-rendered the whole landing page mid-scroll
+    // (the vibration/ghosting Umer saw in his video).
+    let ticking = false;
     const onScroll = () => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      setScrollPct(max > 0 ? Math.min(100, (scrollY / max) * 100) : 0);
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const max = document.documentElement.scrollHeight - innerHeight;
+        const pct = max > 0 ? Math.round(Math.min(100, (scrollY / max) * 100)) : 0;
+        setScrollPct((prev) => (prev === pct ? prev : pct));
+      });
     };
     onScroll();
     addEventListener('scroll', onScroll, { passive: true });
     return () => removeEventListener('scroll', onScroll);
+  }, []);
+  // Idle-prefetch the next screen so Login/Dashboard open instantly.
+  useEffect(() => {
+    const idle = window.requestIdleCallback?.bind(window)
+      ?? ((cb: () => void) => window.setTimeout(cb, 1200));
+    const handle = idle(() => {
+      if (localStorage.getItem('fintrack_token')) {
+        void import('../components/AppShell');
+        void import('./DashboardPage');
+      } else {
+        void import('./LoginPage');
+        void import('./SignupPage');
+      }
+    });
+    return () => { if (typeof handle === 'number') window.clearTimeout(handle); };
   }, []);
   const heatDays = useMemo(() => Array.from({ length: 84 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (83 - i));

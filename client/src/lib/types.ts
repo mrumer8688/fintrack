@@ -26,6 +26,11 @@ export interface DashboardData {
   budget: { limit: number; spent: number; remaining: number; percent: number; status?: string } | null;
   goals: Goal[]; upcomingBills: Bill[]; health: Health;
   categoryBreakdown: { category: string; amount: number; percent: number; color: string }[];
+  // Combined payload: chart series, heatmap and insight cards ride
+  // along with the dashboard call (no separate reports/insights calls).
+  series?: { month: string; label: string; income: number; expenses: number; saved: number }[];
+  heatmap?: { date: string; total: number }[];
+  insights?: { title: string; body: string; tone: string }[];
 }
 export interface ReportsData {
   period?: PeriodInfo | null;

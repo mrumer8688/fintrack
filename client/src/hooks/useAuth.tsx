@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '../lib/api';
+import { cacheClear } from '../lib/cache';
 
 export interface AuthUser {
   id: string;
@@ -18,10 +19,27 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const TOKEN_KEY = 'fintrack_token';
+const USER_KEY = 'fintrack_user';
+
+function cachedUser(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch { return null; }
+}
+function storeUser(user: AuthUser | null) {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_KEY);
+  } catch { /* private mode */ }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Cached user (same device) renders the shell instantly on repeat
+  // opens; /auth/me still validates the session in the background.
+  const [user, setUser] = useState<AuthUser | null>(() =>
+    typeof localStorage !== 'undefined' && localStorage.getItem(TOKEN_KEY) ? cachedUser() : null);
+  const [loading, setLoading] = useState(() => !user);
 
   // Restore the session on page load if a token is stored.
   useEffect(() => {
@@ -30,8 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     api<{ user: AuthUser }>('/auth/me')
-      .then(({ user }) => setUser(user))
-      .catch(() => localStorage.removeItem(TOKEN_KEY))
+      .then(({ user }) => { setUser(user); storeUser(user); })
+      .catch(() => { localStorage.removeItem(TOKEN_KEY); storeUser(null); cacheClear(); setUser(null); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -41,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     });
     localStorage.setItem(TOKEN_KEY, token);
+    storeUser(user);
     setUser(user);
   }, []);
 
@@ -50,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ name, email, password, currency }),
     });
     localStorage.setItem(TOKEN_KEY, token);
+    storeUser(user);
     setUser(user);
   }, []);
 
@@ -60,6 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Token is discarded locally either way.
     }
     localStorage.removeItem(TOKEN_KEY);
+    storeUser(null);
+    cacheClear();
     setUser(null);
   }, []);
 

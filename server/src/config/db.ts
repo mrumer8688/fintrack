@@ -13,7 +13,24 @@ import { env } from './env';
  *
  * Returns true when connected, false when running without a database.
  */
-export async function connectDb(uri: string = env.mongodbUri): Promise<boolean> {
+// Cached across warm serverless invocations: concurrent requests on a
+// cold instance share ONE connection attempt instead of stampeding
+// Atlas, and warm instances reuse the open connection.
+let connectPromise: Promise<boolean> | null = null;
+let listenersAttached = false;
+
+export function connectDb(uri: string = env.mongodbUri): Promise<boolean> {
+  if (mongoose.connection.readyState === 1) return Promise.resolve(true);
+  if (!connectPromise) {
+    connectPromise = connectDbOnce(uri).catch((err) => {
+      connectPromise = null; // allow the next request to retry
+      throw err;
+    });
+  }
+  return connectPromise;
+}
+
+async function connectDbOnce(uri: string): Promise<boolean> {
   if (!uri || uri.includes('<db_password>') || uri.includes('<password>')) {
     console.warn(
       '[db] MONGODB_URI not set (or still the placeholder) — running without database. ' +
@@ -26,16 +43,20 @@ export async function connectDb(uri: string = env.mongodbUri): Promise<boolean> 
     return true;
   }
 
-  mongoose.connection.on('disconnected', () => {
-    console.warn('[db] MongoDB disconnected');
-  });
-  mongoose.connection.on('error', (err: Error) => {
-    // Sanitized: error name only, never the connection string.
-    console.error(`[db] MongoDB connection error (${err.name})`);
-  });
+  if (!listenersAttached) {
+    listenersAttached = true;
+    mongoose.connection.on('disconnected', () => {
+      connectPromise = null;
+      console.warn('[db] MongoDB disconnected');
+    });
+    mongoose.connection.on('error', (err: Error) => {
+      // Sanitized: error name only, never the connection string.
+      console.error(`[db] MongoDB connection error (${err.name})`);
+    });
+  }
 
   try {
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000 });
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 8_000, maxPoolSize: 5, minPoolSize: 0 });
     console.log(
       `[db] MongoDB connected (host: ${mongoose.connection.host}, database: ${mongoose.connection.name})`,
     );
@@ -51,6 +72,7 @@ export async function connectDb(uri: string = env.mongodbUri): Promise<boolean> 
 }
 
 export async function disconnectDb(): Promise<void> {
+  connectPromise = null;
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }

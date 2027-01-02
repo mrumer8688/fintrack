@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '../lib/api';
+import { cacheGet, cacheSet } from '../lib/cache';
 import { money } from '../lib/format';
 import type { Settings } from '../lib/types';
 import { useAuth } from './useAuth';
@@ -21,11 +22,12 @@ function applyTheme(theme?: string) {
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(() => cacheGet<Settings>('/settings'));
 
   const reload = useCallback(async () => {
     try {
       const { settings: s } = await api<{ settings: Settings }>('/settings');
+      cacheSet('/settings', s);
       setSettings(s);
       applyTheme(s.theme);
     } catch { /* shell still works with defaults */ }
@@ -41,6 +43,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const { settings: s } = await api<{ settings: Settings }>('/settings', {
       method: 'PATCH', body: JSON.stringify(patch),
     });
+    cacheSet('/settings', s);
     setSettings(s);
     applyTheme(s.theme);
     return s;

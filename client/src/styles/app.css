@@ -2180,3 +2180,74 @@ button.receipt-upload:hover:not(:disabled) {
 }
 .filter-grid input[type='number']::-webkit-outer-spin-button,
 .filter-grid input[type='number']::-webkit-inner-spin-button { opacity: .45; }
+
+/* ===== Logo: ONE consistent lockup everywhere =====
+   Orange chart-bars icon LEFT + "FinTrack" ONE word beside it
+   (Fin base colour, Track tangerine/amber gradient), vertically
+   centred, never stacked. Root cause of the footer bug:
+   `.lp-footer a { display:block }` outranked `.logo` inline-flex,
+   stacking icon above text. This block wins everywhere. */
+.logo, .auth-logo, .lp-footer a.logo, .topbar a.logo, .sidebar a.logo, .lp-nav a.logo {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-decoration: none;
+  width: auto;
+}
+.logo { font-size: 24px; color: #fff; }
+.lp-nav .logo { font-size: 22px; }
+.lp-footer a.logo { font-size: 24px; color: #fff; margin-bottom: 12px; }
+.lp-footer a.logo:hover { transform: none; }
+.sidebar .logo { font-size: 25px; color: #fff; }
+.topbar .mobile-logo { font-size: 21px; color: var(--text); }
+.logo .logo-mark, .auth-logo .logo-mark {
+  flex: none;
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  border-radius: 11px;
+  background: linear-gradient(140deg, #f48c06, #d9480f);
+  color: #fff;
+}
+.topbar .mobile-logo .logo-mark { width: 32px; height: 32px; border-radius: 10px; }
+.logo .wordmark, .auth-logo .wordmark {
+  display: inline; white-space: nowrap; letter-spacing: 0;
+  background: none; -webkit-background-clip: initial; background-clip: initial;
+  color: inherit;
+}
+.logo .wordmark-track, .auth-logo .wordmark-track,
+.topbar .mobile-logo .wordmark-track {
+  background: linear-gradient(92deg, #f48c06, #faa307);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  letter-spacing: 0; white-space: nowrap;
+}
+
+/* ===== Scroll smoothness: no vibration/ghosting =====
+   - no horizontal overflow shift, stable scrollbar gutter
+   - ambient orbs smaller + paused while scrolling (AmbientFx adds
+     .is-scrolling on <html>), transform/opacity only
+   - card hover lift only on hover-capable devices (touch scroll
+     was triggering hover transforms mid-scroll = vibration) */
+html { overflow-x: clip; scrollbar-gutter: stable; }
+body { overflow-x: clip; }
+.ambient-orb-a { width: 340px; height: 340px; }
+.ambient-orb-b { width: 320px; height: 320px; }
+html.is-scrolling .ambient-orb,
+html.is-scrolling .lp-hero::before,
+html.is-scrolling .lp-hero::after,
+html.is-scrolling .lp-float-card { animation-play-state: paused !important; }
+@media (hover: none) {
+  .card:hover, .lp-preview:hover, .side-link:hover, .lp-footer a:hover {
+    transform: none !important;
+  }
+}
+@media (max-width: 640px) {
+  .card { box-shadow: 0 6px 16px rgba(35,20,5,.08); }
+  .ambient-orb-a { width: 240px; height: 240px; }
+  .ambient-orb-b { width: 220px; height: 220px; }
+}
