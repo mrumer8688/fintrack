@@ -143,11 +143,14 @@ a { color: inherit; }
   backdrop-filter: blur(5px); display: grid; place-items: center; padding: 16px; overflow-y: auto;
 }
 .modal {
-  background: var(--surface); color: var(--text); border-radius: 22px; width: 100%; max-width: 480px;
+  background: var(--surface); color: var(--text); border-radius: 22px; width: 100%;
+  max-width: min(480px, calc(100vw - 32px)); min-width: 0;
   padding: 26px; box-shadow: 0 34px 70px rgba(0, 0, 0, 0.4); animation: pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  max-height: calc(100vh - 32px); overflow-y: auto;
+  max-height: calc(100dvh - 32px); overflow-y: auto; overflow-x: hidden;
 }
-.modal.wide { max-width: 620px; }
+.modal.wide { max-width: min(620px, calc(100vw - 32px)); }
+.modal > * { min-width: 0; max-width: 100%; }
+.modal img, .modal video { max-width: 100%; height: auto; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
 .modal-head h3 { margin: 0; font-size: 23px; }
 .toasts { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 120; display: grid; gap: 9px; width: min(92vw, 440px); }
@@ -1837,7 +1840,8 @@ button.receipt-upload:hover:not(:disabled) {
 .receipt-upload:disabled { opacity: .65; cursor: wait; }
 .receipt-upload.has-photo { border-style: solid; cursor: default; }
 .receipt-upload img {
-  width: 64px; height: 64px; flex: none; object-fit: cover;
+  width: 88px; height: 66px; max-width: 40%; flex: none; object-fit: contain;
+  object-position: center; background: var(--surface-2);
   border-radius: 11px; border: 1.5px solid var(--border);
 }
 .receipt-upload-icon {
@@ -1857,18 +1861,31 @@ button.receipt-upload:hover:not(:disabled) {
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 .receipt-thumb:hover { transform: translateY(-2px); border-color: var(--tangerine); box-shadow: 0 10px 22px rgba(232,93,4,.22); }
-.receipt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.receipt-full { display: grid; gap: 12px; justify-items: center; }
+.receipt-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+/* Full receipt view: the whole photo, never cropped or overflowing.
+   Flex column (not grid) so a large photo cannot force the modal
+   wider than the screen; contain + auto size keeps portrait and
+   landscape photos complete inside the viewport. */
+.modal.receipt-modal { max-width: min(760px, calc(100vw - 32px)); padding: 20px; }
+.receipt-full {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: 100%; min-width: 0; overflow: hidden;
+}
 .receipt-full img {
-  max-width: 100%; max-height: min(68vh, 640px); object-fit: contain;
+  display: block; width: auto; height: auto;
+  max-width: 100%; max-height: min(78dvh, 760px);
+  object-fit: contain; object-position: center; margin: 0 auto;
   border-radius: 14px; border: 1.5px solid var(--border);
   box-shadow: 0 18px 40px rgba(18,21,29,.22);
 }
-.receipt-full p { margin: 0; text-align: center; }
+.receipt-full p { margin: 0; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
 [data-theme='dark'] .receipt-upload { border-color: rgba(250,163,7,.55); }
 @media (max-width: 640px) {
   .receipt-thumb { width: 38px; height: 38px; }
-  .receipt-upload img { width: 54px; height: 54px; }
+  .receipt-upload img { width: 72px; height: 56px; }
+  .modal { padding: 20px 16px; }
+  .modal.receipt-modal { padding: 16px 12px; }
+  .receipt-full img { max-height: 72dvh; }
 }
 
 /* Tags */

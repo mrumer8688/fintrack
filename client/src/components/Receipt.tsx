@@ -52,7 +52,7 @@ export default function ReceiptThumb({ transactionId, title }: {
           : <Icon name="image" size={17} />}
       </button>
       {open && url && (
-        <Modal title="Receipt photo" onClose={() => setOpen(false)} wide>
+        <Modal title="Receipt photo" onClose={() => setOpen(false)} wide className="receipt-modal">
           <div className="receipt-full">
             <img src={url} alt={`Receipt photo for ${title}`} />
             <p className="muted-text">{title}</p>
