@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type ApiError } from '../lib/api';
+import { formatCopilotError, isNetworkFailure } from '../lib/copilot';
 import Icon from './icons';
+import { useToast } from './ui';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -32,6 +34,7 @@ export default function CopilotChat() {
   const [setupNeeded, setSetupNeeded] = useState(false);
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
+  const toast = useToast();
 
   useEffect(() => {
     const el = listRef.current;
@@ -50,29 +53,35 @@ export default function CopilotChat() {
     setError('');
     setSending(true);
     try {
-      const data = await api<{ reply: string }>('/copilot', {
-        method: 'POST',
-        body: JSON.stringify({ message: text, history }),
-      });
+      // Server answers within ~8s; 12s client timeout covers cold start.
+      // One automatic retry if the request never reached the server.
+      let data: { reply: string } | null = null;
+      for (let attempt = 0; attempt < 2 && !data; attempt += 1) {
+        try {
+          data = await api<{ reply: string }>('/copilot', {
+            method: 'POST',
+            body: JSON.stringify({ message: text, history }),
+            timeoutMs: 12_000,
+          });
+        } catch (err) {
+          if (attempt === 0 && isNetworkFailure(err as ApiError)) continue;
+          throw err;
+        }
+      }
       setSetupNeeded(false);
-      setMessages((prev) => [...prev, { role: 'assistant', text: data.reply }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: data!.reply }]);
+      toast('AI Copilot answered from your data.', 'success');
     } catch (err) {
       const apiErr = err as ApiError;
-      if (apiErr.code === 'AI_NOT_CONFIGURED' || apiErr.status === 503) {
+      if (apiErr.code === 'AI_NOT_CONFIGURED') {
         setSetupNeeded(true);
+        toast('AI Copilot is not switched on yet. Add the free key in Vercel, then redeploy.', 'error');
       } else {
-        // Server message already carries a safe status tag, e.g.
-        // "(error 503 UNAVAILABLE)" — keep it visible for a screenshot.
-        const base =
-          apiErr.message ||
-          (apiErr.code === 'AI_UNAVAILABLE'
-            ? 'The AI service is busy right now. Please try again in a moment.'
-            : 'Something went wrong. Please try again.');
-        const tag =
-          apiErr.httpStatus && !base.includes(`error ${apiErr.httpStatus}`)
-            ? ` (error ${apiErr.httpStatus}${apiErr.providerStatus ? ` ${apiErr.providerStatus}` : ''})`
-            : '';
-        setError(`${base}${tag} If it keeps happening, please screenshot this message.`);
+        // Proper notification: toast + dismissible notice in the chat,
+        // simple English with the error code/status for a screenshot.
+        const notice = `${formatCopilotError(apiErr)} If it keeps happening, please screenshot this message.`;
+        setError(notice);
+        toast(notice, 'error');
       }
     } finally {
       setSending(false);
@@ -101,7 +110,16 @@ export default function CopilotChat() {
           </p>
         </div>
       )}
-      {error && <p className="field-error" role="alert">{error}</p>}
+      {error && (
+        <div className="copilot-error" role="alert">
+          <Icon name="bell" size={16} />
+          <span>{error}</span>
+          <button type="button" className="icon-btn" aria-label="Dismiss notification"
+            onClick={() => setError('')}>
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      )}
 
       <div className="copilot-suggestions">
         {SUGGESTIONS.map((q) => (

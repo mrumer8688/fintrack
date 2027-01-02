@@ -53,8 +53,8 @@ router.post(
       return;
     }
 
-    const summary = await buildCopilotSummary(req.userId!);
     try {
+      const summary = await buildCopilotSummary(req.userId!);
       const { reply, model } = await askCopilot(summary, body.message, body.history);
       res.json({ reply, model });
     } catch (err) {
@@ -68,7 +68,15 @@ router.post(
         });
         return;
       }
-      throw err;
+      // Always answer JSON (never hang / bare 504 without a body) so the
+      // chat can show a clear notification with a code to screenshot.
+      console.error('[copilot] unexpected failure', {
+        error: err instanceof Error ? err.message.slice(0, 300) : 'unknown',
+      });
+      res.status(502).json({
+        code: 'AI_UNAVAILABLE',
+        message: 'Could not reach the AI service. Please try again in a moment.',
+      });
     }
   }),
 );

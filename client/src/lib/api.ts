@@ -36,21 +36,29 @@ export interface ApiError extends Error {
   providerStatus?: string;
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+export interface ApiOptions extends RequestInit {
+  /** Abort the fetch after this many ms (status 0 error). Default: none. */
+  timeoutMs?: number;
+}
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { timeoutMs, ...init } = options;
   const token = localStorage.getItem('fintrack_token');
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
-      ...options,
+      ...init,
+      signal: init.signal ?? (timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined),
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...options.headers,
+        ...init.headers,
       },
     });
   } catch {
     const err = new Error('Could not reach the server. Please check your connection and try again.') as ApiError;
     err.status = 0;
+    err.code = 'NETWORK';
     throw err;
   }
   const data = (await res.json().catch(() => ({}))) as { message?: string; fields?: Record<string, string>; code?: string; httpStatus?: number; providerStatus?: string };

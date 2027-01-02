@@ -31,7 +31,7 @@ async function main(): Promise<void> {
   delete process.env.GROQ_MODEL;
 
   // Mock Gemini: captures the request, replies like generateContent.
-  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' | 'v1betaBad' | 'geminiDownGroqOk' = 'ok';
+  let mockMode: 'ok' | 'error' | 'empty' | 'model404' | 'keyInvalid' | 'quota' | 'overloadedOnce' | 'v1betaBad' | 'geminiDownGroqOk' | 'slow' = 'ok';
   const calledUrls: string[] = [];
   let groqBody: any = null;
   let groqAuth = '';
@@ -54,6 +54,13 @@ async function main(): Promise<void> {
         res.end(JSON.stringify({ choices: [{ message: { content: 'Groq answer: Food was your top category.' } }] }));
         return;
       }
+      if (mockMode === 'slow') {
+        // Provider hangs: server must abort and still return JSON fast.
+        setTimeout(() => { try { res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'too late' }] } }] })); } catch { /* aborted */ } }, 5000);
+        const mm = /models\/([^:]+):generateContent/.exec(req.url ?? '');
+        calledModels.push(mm ? decodeURIComponent(mm[1]) : '');
+        return;
+      }
       const modelMatch = /models\/([^:]+):generateContent/.exec(req.url ?? '');
       const calledModel = modelMatch ? decodeURIComponent(modelMatch[1]) : '';
       calledModels.push(calledModel);
@@ -64,16 +71,16 @@ async function main(): Promise<void> {
       } else if (mockMode === 'geminiDownGroqOk') {
         res.statusCode = 500;
         res.end(JSON.stringify({ error: { status: 'INTERNAL', message: 'mock gemini down' } }));
-      } else if (mockMode === 'model404' && calledModel === 'gemini-2.5-flash') {
+      } else if (mockMode === 'model404' && calledModel === 'gemini-2.0-flash') {
         res.statusCode = 404;
-        res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.5-flash is not found for API version v1beta' } }));
+        res.end(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-2.0-flash is not found for API version v1beta' } }));
       } else if (mockMode === 'keyInvalid') {
         res.statusCode = 403;
         res.end(JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: 'API key not valid. Please pass a valid API key. test-key-not-real' } }));
       } else if (mockMode === 'quota') {
         res.statusCode = 429;
         res.end(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded' } }));
-      } else if (mockMode === 'overloadedOnce' && calledModel === 'gemini-2.5-flash') {
+      } else if (mockMode === 'overloadedOnce' && calledModel === 'gemini-2.0-flash') {
         res.statusCode = 503;
         res.end(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'model overloaded' } }));
       } else if (mockMode === 'error') {
@@ -146,8 +153,8 @@ async function main(): Promise<void> {
       history: [{ role: 'user', text: 'Hello' }, { role: 'assistant', text: 'Hello! Ask me anything.' }],
     });
     check('provider success -> 200 reply', ok.status === 200 && ok.json.reply.includes('Rs 3,000'));
-    check('default model reported', ok.json.model === 'gemini-2.5-flash');
-    check('called generateContent for default model', lastUrl === '/v1beta/models/gemini-2.5-flash:generateContent', lastUrl);
+    check('default model reported', ok.json.model === 'gemini-2.0-flash');
+    check('called generateContent for default model', lastUrl === '/v1beta/models/gemini-2.0-flash:generateContent', lastUrl);
     check('key sent as header, not in URL', lastHeaders['x-goog-api-key'] === 'test-key-not-real' && !lastUrl.includes('test-key'));
     const promptText = JSON.stringify(lastBody);
     check('system prompt grounds answers', promptText.includes('Answer ONLY from the user financial summary'));
@@ -178,13 +185,13 @@ check('provider detail not leaked', !JSON.stringify(providerError.json).includes
     /* Fallback: first model 404 -> next model answers */
     mockMode = 'model404'; calledModels.length = 0;
     const fallback = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('model 404 falls back to next model', fallback.status === 200 && fallback.json.model === 'gemini-2.0-flash', calledModels.join(','));
-    check('fallback tried models in order', calledModels.join(',') === 'gemini-2.5-flash,gemini-2.0-flash');
+    check('model 404 falls back to next model', fallback.status === 200 && fallback.json.model === 'gemini-2.5-flash', calledModels.join(','));
+    check('fallback tried models in order', calledModels.join(',') === 'gemini-2.0-flash,gemini-2.5-flash');
 
     /* Fallback: first model overloaded 503 -> next model answers */
     mockMode = 'overloadedOnce'; calledModels.length = 0;
     const overloaded = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.0-flash');
+    check('model 503 falls back to next model', overloaded.status === 200 && overloaded.json.model === 'gemini-2.5-flash');
 
     /* Invalid key: distinct code, no fallback masking, no key leaked */
     mockMode = 'keyInvalid'; calledModels.length = 0;
@@ -208,12 +215,31 @@ check('provider detail not leaked', !JSON.stringify(providerError.json).includes
 check('single-turn minimal payload with history', merged.status === 200 && lastBody.contents.length === 1);
     check('prompt keeps hello + question + grounding', JSON.stringify(lastBody).includes('hello') && JSON.stringify(lastBody).includes('Why did my expenses increase') && JSON.stringify(lastBody).includes('Answer ONLY from'));
 
-    /* v1beta 400 on every model -> stable v1 endpoint answers */
+    /* 400 on every model -> at most 3 attempts, JSON error with diagnostics */
     mockMode = 'v1betaBad'; calledUrls.length = 0; calledModels.length = 0;
-    const v1 = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
-    check('v1 fallback answers after v1beta 400s', v1.status === 200 && v1.json.model === 'gemini-2.0-flash', calledUrls.join(' '));
-    check('v1 endpoint used for older model', calledUrls.some((u) => u === '/v1/models/gemini-2.0-flash:generateContent'));
+    const badAll = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    check('all models 400 -> 502 JSON (never hangs)', badAll.status === 502 && Boolean(badAll.json.code) && badAll.json.httpStatus === 400, JSON.stringify(badAll.json));
+    check('attempts capped at 3', calledModels.length === 3, calledModels.join(','));
     mockMode = 'ok';
+
+    /* Slow/hanging provider -> deadline aborts, JSON error, bounded time */
+    process.env.COPILOT_DEADLINE_MS = '900';
+    process.env.COPILOT_ATTEMPT_MS = '300';
+    mockMode = 'slow'; calledModels.length = 0;
+    const slowStart = Date.now();
+    const slow = await req('POST', '/copilot', tokenA, { message: 'Hi?' });
+    const slowMs = Date.now() - slowStart;
+    check('slow provider -> 502 JSON within deadline', slow.status === 502 && slow.json.code === 'AI_UNAVAILABLE' && slowMs < 3000, `${slowMs}ms ${JSON.stringify(slow.json)}`);
+    check('slow provider attempts bounded', calledModels.length >= 1 && calledModels.length <= 3, calledModels.join(','));
+    delete process.env.COPILOT_DEADLINE_MS;
+    delete process.env.COPILOT_ATTEMPT_MS;
+    mockMode = 'ok';
+
+    /* Client error formatting (pure logic): code/status always shown */
+    const { formatCopilotError, isNetworkFailure } = await import('../../client/src/lib/copilot');
+    check('network error formatted with code', formatCopilotError({ status: 0 }).includes('error NETWORK') && isNetworkFailure({ status: 0 }));
+    check('provider error formatted with status tag', formatCopilotError({ status: 502, code: 'AI_UNAVAILABLE', httpStatus: 503, providerStatus: 'UNAVAILABLE', message: 'The AI service is busy right now. Please try again in a moment.' }).includes('(error 503 UNAVAILABLE)'));
+    check('key error formatted with code', formatCopilotError({ status: 502, code: 'AI_KEY_INVALID', message: 'The AI key looks wrong.' }).includes('AI_KEY_INVALID'));
 
     /* Groq fallback: Gemini down + GROQ_API_KEY set -> Groq answers */
     process.env.GROQ_API_KEY = 'groq-test-key';

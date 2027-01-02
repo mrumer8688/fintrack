@@ -203,7 +203,7 @@ To switch it on (free, no card):
    Live: in the Vercel project, open **Settings → Environment Variables**,
    add `GEMINI_API_KEY` with the key as the value, then redeploy.
 3. Optional: set `GEMINI_MODEL` to override the default model
-   (`gemini-2.5-flash`, free tier). The server tries fallback models
+   (`gemini-2.0-flash`, free tier). The server tries fallback models
    and the stable v1 endpoint automatically, with a minimal request
    payload for maximum compatibility.
 4. Optional free fallback: create a Groq key at

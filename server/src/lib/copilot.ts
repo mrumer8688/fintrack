@@ -30,17 +30,32 @@ import {
  * from it, in English, with PKR amounts and no invented numbers.
  */
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-/** Tried in order when a model is missing/overloaded/quota-blocked. */
-export const GEMINI_MODEL_FALLBACKS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
-/** Older models also tried on the stable v1 endpoint after v1beta 400/404. */
-export const GEMINI_V1_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
+/** Tried in order (max 3 attempts) when a model is missing/overloaded/quota-blocked.
+ *  gemini-2.0-flash first: fastest/most widely available on free keys. */
+export const GEMINI_MODEL_FALLBACKS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
 export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
-/** Per-attempt timeout; the whole chain is bounded by DEADLINE_MS. */
-const TIMEOUT_MS = 8_000;
-const DEADLINE_MS = 18_000;
+/** Hard bounds so one request always finishes well inside the Vercel
+ *  Hobby function time limit and returns JSON instead of being killed
+ *  mid-flight (which the browser sees as "could not reach"). The whole
+ *  provider chain (Gemini attempts + optional Groq) shares ONE deadline.
+ *  Env overrides exist only so tests can shrink the bounds; values are
+ *  clamped so production can never exceed the safe ceiling. */
+export const COPILOT_DEADLINE_MS = 8_000;
+export const COPILOT_ATTEMPT_MS = 3_500;
+export const COPILOT_MAX_ATTEMPTS = 3;
+function boundedEnv(name: string, fallback: number, ceiling: number): number {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, ceiling) : fallback;
+}
+export function copilotDeadlineMs(): number {
+  return boundedEnv('COPILOT_DEADLINE_MS', COPILOT_DEADLINE_MS, COPILOT_DEADLINE_MS);
+}
+function attemptMs(): number {
+  return boundedEnv('COPILOT_ATTEMPT_MS', COPILOT_ATTEMPT_MS, COPILOT_ATTEMPT_MS);
+}
 
 export function geminiApiKey(): string {
   // Tolerate accidental surrounding quotes from env pasting.
@@ -49,7 +64,7 @@ export function geminiApiKey(): string {
 
 export function geminiModels(): string[] {
   const preferred = (process.env.GEMINI_MODEL ?? '').trim();
-  return [...new Set([preferred, ...GEMINI_MODEL_FALLBACKS].filter(Boolean))];
+  return [...new Set([preferred, ...GEMINI_MODEL_FALLBACKS].filter(Boolean))].slice(0, COPILOT_MAX_ATTEMPTS);
 }
 
 export function geminiModel(): string {
@@ -276,29 +291,29 @@ interface Attempt {
 
 /**
  * Calls Gemini generateContent with the minimal payload, falling back
- * through models (v1beta), then the stable v1 endpoint for older
- * models when v1beta answered 400/404. Any non-auth failure moves to
- * the next attempt; a bad key stops immediately. Bounded by a total
- * deadline so the chat never hangs. Diagnostics are logged server-side
- * with the key redacted; only status + enum reach the browser.
+ * through at most 3 models (v1beta). Any non-auth failure moves to the
+ * next attempt; a bad key stops immediately. Bounded by one shared
+ * deadline (<=8s) so the function always returns JSON in time.
+ * Diagnostics are logged server-side with the key redacted; only
+ * status + enum reach the browser.
  */
 export async function askGemini(
   summary: unknown,
   message: string,
   history: CopilotTurn[],
+  deadline = Date.now() + copilotDeadlineMs(),
 ): Promise<{ reply: string; model: string }> {
   const apiKey = geminiApiKey();
   const body = JSON.stringify({ contents: buildContents(summary, message, history) });
-  const attempts: Attempt[] = geminiModels().map((model) => ({ version: 'v1beta' as const, model }));
-  const deadline = Date.now() + DEADLINE_MS;
+  const attempts: Attempt[] = geminiModels()
+    .slice(0, COPILOT_MAX_ATTEMPTS)
+    .map((model) => ({ version: 'v1beta' as const, model }));
   let lastError: CopilotProviderError | null = null;
-  let sawBadRequestOrMissing = false;
-  let v1Queued = false;
 
   for (let i = 0; i < attempts.length; i += 1) {
     const { version, model } = attempts[i];
     const remaining = deadline - Date.now();
-    if (remaining <= 500) break;
+    if (remaining <= 250) break;
     let res: Response;
     try {
       res = await fetch(
@@ -307,7 +322,7 @@ export async function askGemini(
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body,
-          signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, remaining)),
+          signal: AbortSignal.timeout(Math.min(attemptMs(), remaining)),
         },
       );
     } catch (err) {
@@ -335,12 +350,6 @@ export async function askGemini(
       });
       lastError = failure.error;
       if (failure.keyInvalid) throw failure.error;
-      if (res.status === 400 || res.status === 404) sawBadRequestOrMissing = true;
-      // Queue the stable-endpoint attempts once, after v1beta models.
-      if (sawBadRequestOrMissing && !v1Queued && i === attempts.length - 1) {
-        v1Queued = true;
-        for (const m of GEMINI_V1_MODELS) attempts.push({ version: 'v1', model: m });
-      }
       continue;
     }
 
@@ -375,7 +384,11 @@ export async function askGroq(
   summary: unknown,
   message: string,
   history: CopilotTurn[],
+  deadline = Date.now() + copilotDeadlineMs(),
 ): Promise<{ reply: string; model: string }> {
+  if (deadline - Date.now() <= 250) {
+    throw new CopilotProviderError('Could not reach the AI service. Please try again in a moment.', 'AI_UNAVAILABLE');
+  }
   const apiKey = groqApiKey();
   const model = (process.env.GROQ_MODEL ?? '').trim() || DEFAULT_GROQ_MODEL;
   let res: Response;
@@ -396,7 +409,7 @@ export async function askGroq(
         temperature: 0.4,
         max_tokens: 800,
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(Math.min(attemptMs(), Math.max(250, deadline - Date.now()))),
     });
   } catch (err) {
     console.error('[copilot] groq unreachable', {
@@ -432,14 +445,20 @@ export async function askCopilot(
   message: string,
   history: CopilotTurn[],
 ): Promise<{ reply: string; model: string }> {
-  if (!geminiApiKey()) return askGroq(summary, message, history);
+  const deadline = Date.now() + copilotDeadlineMs();
+  if (!geminiApiKey()) return askGroq(summary, message, history, deadline);
+  // Reserve the last slice of the deadline for Groq when it is configured,
+  // so the fallback still gets a real chance inside the same budget.
+  const geminiDeadline = groqApiKey()
+    ? Math.min(deadline, Date.now() + Math.max(1_000, copilotDeadlineMs() - attemptMs()))
+    : deadline;
   try {
-    return await askGemini(summary, message, history);
+    return await askGemini(summary, message, history, geminiDeadline);
   } catch (err) {
     if (!groqApiKey()) throw err;
     console.error('[copilot] gemini failed, falling back to groq', {
       code: err instanceof CopilotProviderError ? err.code : 'unknown',
     });
-    return askGroq(summary, message, history);
+    return askGroq(summary, message, history, deadline);
   }
 }

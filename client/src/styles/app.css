@@ -1712,3 +1712,21 @@ html { scroll-behavior: auto; }
   .copilot-form { flex-direction: column; }
   .copilot-send { justify-content: center; }
 }
+
+/* Copilot notification + dismissible toasts */
+.toast-msg { flex: 1; overflow-wrap: anywhere; }
+.toast-close {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px;
+  border: 0; border-radius: 8px; background: rgba(255,255,255,.18); color: #fff; cursor: pointer;
+}
+.toast-close:hover { background: rgba(255,255,255,.32); }
+.copilot-error {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 13px 15px; border-radius: 14px;
+  background: linear-gradient(120deg, rgba(201,24,74,.12), rgba(232,93,4,.12));
+  border: 1.5px solid rgba(201,24,74,.45);
+  color: var(--ink); font-size: 13.5px; font-weight: 600; line-height: 1.5;
+}
+.copilot-error > svg { flex: none; margin-top: 1px; color: #c9184a; }
+.copilot-error > span { flex: 1; overflow-wrap: anywhere; }
+.copilot-error .icon-btn { flex: none; }

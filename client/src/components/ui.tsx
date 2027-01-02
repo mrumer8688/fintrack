@@ -10,15 +10,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((msg: string, tone: 'success' | 'error' = 'success') => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t.slice(-3), { id, msg, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3600);
+    // Errors stay longer so they can be read (and screenshotted).
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'error' ? 7000 : 3600);
+  }, []);
+  const dismiss = useCallback((id: number) => {
+    setToasts((t) => t.filter((x) => x.id !== id));
   }, []);
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.tone}`}>
-            <Icon name={t.tone === 'success' ? 'check' : 'x'} size={16} />{t.msg}
+          <div key={t.id} className={`toast ${t.tone}`} role={t.tone === 'error' ? 'alert' : 'status'}>
+            <Icon name={t.tone === 'success' ? 'check' : 'x'} size={16} />
+            <span className="toast-msg">{t.msg}</span>
+            <button type="button" className="toast-close" aria-label="Dismiss notification"
+              onClick={() => dismiss(t.id)}>
+              <Icon name="x" size={14} />
+            </button>
           </div>
         ))}
       </div>

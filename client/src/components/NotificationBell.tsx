@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import Icon from './icons';
+import { useToast } from './ui';
 
 interface Notice { key: string; kind: string; title: string; body: string; tone: string; link: string; read: boolean; }
 
@@ -10,6 +11,7 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -18,10 +20,19 @@ export default function NotificationBell() {
     } catch { /* bell stays quiet offline */ }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // Keep the count fresh: every minute and whenever the tab regains focus.
+  useEffect(() => {
+    const timer = setInterval(() => { void load(); }, 60_000);
+    const onFocus = () => { void load(); };
+    window.addEventListener('focus', onFocus);
+    return () => { clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [load]);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, []);
 
   const unread = items.filter((n) => !n.read).length;
@@ -29,12 +40,24 @@ export default function NotificationBell() {
   async function markAllRead() {
     const keys = items.filter((n) => !n.read).map((n) => n.key);
     if (keys.length === 0) return;
+    const before = items;
     setItems((list) => list.map((n) => ({ ...n, read: true })));
-    await api('/notifications/read', { method: 'POST', body: JSON.stringify({ keys }) }).catch(() => {});
+    try {
+      await api('/notifications/read', { method: 'POST', body: JSON.stringify({ keys }) });
+    } catch {
+      setItems(before);
+      toast('Could not mark notifications as read. Please try again.', 'error');
+    }
   }
   async function dismiss(key: string) {
+    const before = items;
     setItems((list) => list.filter((n) => n.key !== key));
-    await api('/notifications/dismiss', { method: 'POST', body: JSON.stringify({ keys: [key] }) }).catch(() => {});
+    try {
+      await api('/notifications/dismiss', { method: 'POST', body: JSON.stringify({ keys: [key] }) });
+    } catch {
+      setItems(before);
+      toast('Could not dismiss that notification. Please try again.', 'error');
+    }
   }
   function openNotice(n: Notice) {
     setOpen(false);
